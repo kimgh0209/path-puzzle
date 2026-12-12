@@ -338,7 +338,7 @@ async function swap(a,b){
   status(); busy=false;
 }
 function hud(){$('moves').textContent=Math.max(0,limit-used);$('bar').firstChild.style.width=Math.min(100,cleared/P.goal*100)+'%'}
-function status(){hud();$('msg').textContent=(isBoss(level)?'공격 ':'자갈 빼기 ')+Math.min(99,Math.floor(cleared/P.goal*100))+'%'}
+function status(){hud();$('msg').textContent=({snake:'자갈 빼기',water:'물 빼기',rock:'바위 밀어내기',ceiling:'천장 버티기',bridge:'다리 고치기',boss:'악당 공격'})[stageOf(level)]+' '+Math.min(99,Math.floor(cleared/P.goal*100))+'%'}
 
 /* ---- gravel above the board ---- */
 const S=6, GW=7*S, GH=5*S, DEPTH=8;
@@ -905,7 +905,7 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 9</p>');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 10</p>');
 }
 function help(){
   stop();
