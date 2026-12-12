@@ -57,6 +57,15 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 <div id="overlay"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id);
+const VERSION=14;
+async function freshen(){
+  try{
+    const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
+    const newest=+(page.match(/const VERSION=(\d+);/)||[])[1];
+    if(newest>VERSION&&!running&&!location.search.includes('v='+newest))location.replace(location.pathname+'?v='+newest+location.hash);
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)freshen()});
 const cv=$('cv'), ctx=cv.getContext('2d'), overlay=$('overlay'), card=$('card');
 let level=1, easy=true, running=false, busy=false, mute=false, game=0, danger=0, shown=0, escape=0, beat=0;
 /* ---- family: who is playing, how far everyone got ---- */
@@ -918,7 +927,7 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<button class="btn" data-a="quit">👋 종료하기</button><p style="font-size:12px;opacity:.6">버전 13</p>');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<button class="btn" data-a="quit">👋 종료하기</button><p style="font-size:12px;opacity:.6">버전 '+VERSION+'</p>');
 }
 function quit(){
   stop(); try{ac&&ac.suspend()}catch(e){}
@@ -997,7 +1006,7 @@ function fit(){
   cache.clear();
 }
 new ResizeObserver(fit).observe($('boardWrap'));
-setup(); requestAnimationFrame(frame); menu(); connect();
+setup(); requestAnimationFrame(frame); menu(); connect(); freshen();
 </script>
 </body>
 </html>
