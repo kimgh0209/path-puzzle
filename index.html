@@ -58,7 +58,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('cv'), ctx=cv.getContext('2d'), overlay=$('overlay'), card=$('card');
-let level=1, easy=true, running=false, busy=false, mute=false, game=0, danger=0, escape=0;
+let level=1, easy=true, running=false, busy=false, mute=false, game=0, danger=0, shown=0, escape=0, beat=0;
 /* ---- family: who is playing, how far everyone got ---- */
 const FB_CFG={
   apiKey:"AIzaSyCfmjokF4hEp2qM7xESms4-ml57qjXzYhs",
@@ -131,12 +131,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---- level plan: bigger board, more colours, obstacles, fewer spare moves ---- */
 function plan(lv){
-  const [cols,rows]=lv<3?[6,5]:lv<10?[7,6]:[8,7];
-  const colors=lv<6?4:lv<15?5:6;
-  const goal=Math.min(150,24+lv*5);                       /* blocks to remove */
-  const ice=lv<5?0:Math.min(14,lv-2), boxes=lv<8?0:Math.min(10,lv-5);
-  const per=colors===4?6:colors===5?4.6:3.8;              /* blocks an ordinary move removes */
-  const moves=Math.ceil(goal/per)+Math.max(3,9-Math.floor(lv/3));
+  const [cols,rows]=lv<3?[8,7]:lv<8?[8,8]:lv<15?[9,8]:[9,9];
+  const colors=lv<3?4:lv<12?5:6;
+  const goal=Math.min(220,45+lv*7);                       /* blocks to remove */
+  const ice=lv<5?0:Math.min(20,lv), boxes=lv<8?0:Math.min(14,lv-4);
+  const per=colors===4?8.5:colors===5?5.4:4.3;            /* blocks an ordinary move removes */
+  const moves=Math.ceil(goal/per)+Math.max(5,11-Math.floor(lv/3));
   return {cols,rows,colors,goal,ice,boxes,moves};
 }
 
@@ -228,7 +228,7 @@ function blast(list,keep=new Set()){
   if(n){score(n);beep(420+Math.min(n,14)*40,.16)}
 }
 function beam(r,c){fx.push({beam:true,r,c,t:1})}
-function score(n){cleared+=n;drain(n);hud()}
+function score(n){cleared+=n;danger=Math.max(0,danger-n/P.goal*.5);drain(n);hud()}
 function fall(){
   for(let c=0;c<COLS;c++){
     let w=ROWS-1;
@@ -489,18 +489,18 @@ function pipe(width,style){
 function drawChaser(t,progress,sea){
   const v=V, c=CHASER[sea?1:0];
   pipe(v*1.04,'#f3fbff');pipe(v*.93,sea?'rgba(20,80,120,.75)':'rgba(45,20,50,.75)');
-  const head=LEN*(.3+.7*Math.min(1,progress)), wave=i=>Math.sin(t/160-i*.7)*v*.07;
+  const head=LEN*(.24+.76*Math.min(1,progress))+(progress<1?Math.sin(t/220)*.16:0), wave=i=>Math.sin(t/110-i*.75)*v*.13*Math.min(1,.35+i/9);
   const seg=[];
-  for(let i=26;i>=1;i--){
-    const s=head-.25-i*.2; if(s<0)continue;
+  for(let i=30;i>=1;i--){
+    const s=head-.25-i*.19+Math.sin(t/220-i*.45)*.07; if(s<0)continue;
     const p=along(s), a=p.a||Math.PI, w=wave(i);
-    seg.push({i,x:p.x*v-Math.sin(a)*w,y:p.y*v+Math.cos(a)*w,r:v*(.33-i*.006),a});
+    seg.push({i,x:p.x*v-Math.sin(a)*w,y:p.y*v+Math.cos(a)*w,r:v*(.33-i*.0052),a});
   }
   for(const g of seg)circle(g.x,g.y,g.r+2.5,INK);
   for(const g of seg){circle(g.x,g.y,g.r,c.body);circle(g.x,g.y+g.r*.3,g.r*.5,c.belly);if(g.i%3===0)circle(g.x,g.y-g.r*.45,g.r*.24,c.dark)}
   const p=along(head), a=p.a||Math.PI, hw=v*1.12, hh=hw*140/180;
   ctx.save();ctx.translate(p.x*v,p.y*v);ctx.rotate(a);if(Math.cos(a)<-.01)ctx.scale(1,-1);
-  if(progress>.6&&Math.sin(t/90)>0){ctx.strokeStyle='#ff5a78';ctx.lineWidth=v*.07;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hw*.4,hh*.18);ctx.lineTo(hw*.62,hh*.18);ctx.lineTo(hw*.7,hh*.08);ctx.moveTo(hw*.62,hh*.18);ctx.lineTo(hw*.7,hh*.28);ctx.stroke()}
+  if(Math.sin(t/(progress>.6?70:240))>.2){ctx.strokeStyle='#ff5a78';ctx.lineWidth=v*.07;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hw*.4,hh*.18);ctx.lineTo(hw*.62,hh*.18);ctx.lineTo(hw*.7,hh*.08);ctx.moveTo(hw*.62,hh*.18);ctx.lineTo(hw*.7,hh*.28);ctx.stroke()}
   sprite(ART.head[sea?1:0],-hw*.55,-hh*.52,hw,hh);
   ctx.restore();
   pipe(v*.93,'rgba(190,235,255,.13)');                       /* glass in front */
@@ -535,12 +535,17 @@ function draw(t,dt){
   }
   if(escape){const g=ctx.createRadialGradient(W-v*.6,floor-v*1.4,0,W-v*.6,floor-v*1.4,v*3);g.addColorStop(0,'rgba(255,240,150,.8)');g.addColorStop(1,'rgba(255,240,150,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,floor)}
   sprite(escape?ART.open:ART.shut,W-v*1.28,floor-v*2.75,v*1.28,v*2.75);
-  danger+=((used/limit)-danger)*Math.min(1,dt*6);
-  const mood=escape?'happy':danger>.6?'scared':'ok';
+  shown+=(danger-shown)*Math.min(1,dt*5);
+  const mood=escape?'happy':shown>.6?'scared':'ok';
   const hx=v*4.35+escape*(W-v*.65-v*4.35), shake=mood==='scared'?Math.sin(t/45)*v*.025:0;
   const bob=running?Math.abs(Math.sin(t/(escape?110:420)))*v*.07:0;
   sprite(ART.hero[mood],hx-v*.95+shake,floor-v*3.05-bob,v*2,v*2.6);
-  drawChaser(t,danger,sea);
+  drawChaser(t,shown,sea);
+  if(running&&danger>.65){                                  /* the edges flash red when it is close */
+    const g=ctx.createRadialGradient(W/2,floor/2,floor*.3,W/2,floor/2,W*.75);
+    g.addColorStop(0,'rgba(255,40,40,0)');g.addColorStop(1,'rgba(255,40,40,'+(.25+.25*Math.sin(t/130))+')');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,floor);
+  }
   const s=v/S;
   for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
     const q=sand[y*GW+x]; if(!q)continue;
@@ -578,7 +583,12 @@ function draw(t,dt){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000); last=now;
-  if(running&&!busy&&!document.hidden){idle+=dt;if(idle>5&&!hint)hint=findMove()}
+  if(running&&!busy&&!document.hidden&&overlay.hidden){
+    idle+=dt;if(idle>5&&!hint)hint=findMove();
+    danger+=dt/Math.max(60,P.moves*(easy?6.5:4));
+    if(danger>.65){beat-=dt;if(beat<=0){beat=1.25-danger*.7;beep(90,.12);setTimeout(()=>beep(70,.14),140)}}
+    if(danger>=1){danger=1;lose()}
+  }
   if(escape>0&&escape<1)escape=Math.min(1,escape+dt*1.3);
   flow(); draw(now,dt); requestAnimationFrame(frame);
 }
@@ -611,7 +621,7 @@ cv.addEventListener('pointermove',e=>{
 function show(html,name=''){view=name;card.innerHTML=html;overlay.hidden=false}
 function setup(){
   P=plan(level); COLS=P.cols; ROWS=P.rows; limit=Math.ceil(P.moves*(easy?1.5:1));
-  cleared=used=danger=escape=idle=0; sel=hint=start=null; fx=[];
+  cleared=used=danger=shown=escape=idle=beat=0; sel=hint=start=null; fx=[];
   fillSand(); newGrid(); fit();
 }
 function begin(){
@@ -625,8 +635,8 @@ function menu(){
   stop();
   const p=plan(level);
   show('<div class="art"><img alt="바다뱀" src="'+ART.head[1].src+'"><img class="main" alt="탐험가" src="'+ART.hero.ok.src+'"><img alt="아기 용" src="'+ART.head[0].src+'"></div><h1>길을 열어줘!</h1><button class="btn" data-a="who">🙂 '+esc(me)+' (바꾸기)</button>'+
-    '<p>블록을 없애면 자갈이 빠져요.<br>이동 횟수 안에 탐험가를 구해요!<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
-    '<button class="btn alt" data-a="easy">🐣 아이 모드 ('+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">🎯 도전 모드 ('+p.moves+'번)</button>'+
+    '<p>뱀이 쉬지 않고 다가와요!<br>블록을 없애면 뒤로 밀려나고 자갈이 빠져요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
+    '<button class="btn alt" data-a="easy">🐣 느린 뱀 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">🐍 빠른 뱀 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
     (level>1?'<button class="btn" data-a="reset">1단계부터</button>':''));
 }
@@ -655,7 +665,7 @@ function rankView(){
 }
 function save(){const p=mine();p.level=level;p.best=Math.max(p.best,level);store('path-players',players);upload()}
 function win(){
-  const left=(limit-used)/limit, stars=left>=.3?3:left>=.12?2:1;
+  const stars=danger<.4?3:danger<.7?2:1;
   stop(); escape=.01; $('msg').textContent='탈출 성공!';
   level++; save();
   [523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*130));
@@ -663,7 +673,7 @@ function win(){
   setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>탈출 성공!</h1><p class="stars">'+'⭐'.repeat(stars)+'</p><button class="btn" data-a="next">다음 단계 ▶</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족 순위</button>')},1100);
 }
 function lose(){
-  stop(); beep(300,.3); used=limit;
+  stop(); beep(300,.3); danger=1;
   const g=game;
   setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.scared.src+'"><img alt="" src="'+ART.head[level%2].src+'"></div><h1>간질간질~</h1><p>'+(level%2?'바다뱀이':'아기 용이')+' 간지럼을 태웠어요!</p><button class="btn" data-a="next">다시 하기 ↻</button>')},700);
 }
