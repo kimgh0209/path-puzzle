@@ -130,14 +130,19 @@ function beep(f,d=.1){
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---- level plan: bigger board, more colours, obstacles, fewer spare moves ---- */
+const tierOf=lv=>Math.floor(lv/50);                        /* a clear step up every 50 levels */
 function plan(lv){
-  const [cols,rows]=lv<3?[8,7]:lv<8?[8,8]:lv<15?[9,8]:lv<100?[9,9]:lv<200?[10,10]:[11,11];
+  const tier=tierOf(lv), boss=lv%100===0;
+  const early=lv<3?[8,7]:lv<8?[8,8]:lv<15?[9,8]:[9,9];
+  const later=[[9,10],[10,10],[10,11],[11,11],[11,12],[11,13]];  /* 100, 150, 200, 250, 300, 350+ */
+  const [cols,rows]=lv<100?early:later[Math.min(later.length-1,tier-2)];
   const colors=lv<3?4:lv<12?5:6;
-  const goal=Math.round(lv<=25?45+lv*7:220+(lv-25)*.8);   /* keeps growing for ever */
-  const ice=lv<5?0:Math.min(cols*3,lv<100?Math.min(20,lv):20+Math.floor((lv-100)/10));
-  const boxes=lv<8?0:Math.min(cols*2,lv<100?Math.min(14,lv-4):14+Math.floor((lv-100)/15));
+  let goal=tier===0?45+lv*3:Math.min(560,200+tier*32+Math.floor((lv%50)*.4));
+  const ice=lv<5?0:Math.min(cols*3,tier===0?Math.min(12,3+Math.floor(lv/4)):13+tier*4);
+  const boxes=lv<8?0:Math.min(cols*2,tier===0?Math.min(8,2+Math.floor(lv/6)):9+tier*3);
   const per=colors===4?8.5:colors===5?5.4:4.3;            /* blocks an ordinary move removes */
-  const spare=Math.max(lv<100?5:lv<200?4:3,11-Math.floor(lv/3));
+  let spare=tier===0?Math.max(8,14-Math.floor(lv/6)):Math.max(3,9-tier);
+  if(boss){goal=Math.round(goal*1.2);spare+=4}
   const moves=Math.ceil(goal/per)+spare;
   return {cols,rows,colors,goal,ice,boxes,moves};
 }
@@ -333,14 +338,14 @@ async function swap(a,b){
   status(); busy=false;
 }
 function hud(){$('moves').textContent=Math.max(0,limit-used);$('bar').firstChild.style.width=Math.min(100,cleared/P.goal*100)+'%'}
-function status(){hud();$('msg').textContent='자갈 빼기 '+Math.min(99,Math.floor(cleared/P.goal*100))+'%'}
+function status(){hud();$('msg').textContent=(isBoss(level)?'공격 ':'자갈 빼기 ')+Math.min(99,Math.floor(cleared/P.goal*100))+'%'}
 
 /* ---- gravel above the board ---- */
 const S=6, GW=7*S, GH=5*S, DEPTH=8;
 let sand=new Uint8Array(GW*GH), total=1;
 function fillSand(){
   sand=new Uint8Array(GW*GH);
-  const all=stageOf(level)==='snake', x0=all?0:GW-9, depth=all?DEPTH:11;
+  const all=stageOf(level)==='snake', x0=isBoss(level)?GW:all?0:GW-9, depth=all?DEPTH:11;
   for(let y=GH-depth;y<GH;y++)for(let x=x0;x<GW;x++)sand[y*GW+x]=1+Math.floor(Math.random()*3);
   total=(GW-x0)*depth;
 }
@@ -556,25 +561,27 @@ const STAGES=[
   {key:'rock',name:'바위가 굴러온다',gauge:'거리',text:'큰 바위가 데굴데굴 굴러와요!'},
   {key:'ceiling',name:'천장이 내려온다',gauge:'버티기',text:'아저씨가 버티는 동안 빨리!'},
   {key:'bridge',name:'다리가 무너진다',gauge:'다리',text:'발판이 하나씩 떨어져요!'}];
-const stageOf=lv=>STAGES[(lv-1)%STAGES.length].key;
-const stageInfo=lv=>STAGES[(lv-1)%STAGES.length];
+const stageOf=lv=>isBoss(lv)?'boss':STAGES[(lv-1)%STAGES.length].key;
+const stageInfo=lv=>isBoss(lv)?{key:'boss',name:bossOf(lv).lair+'의 '+bossOf(lv).name,gauge:'거리',text:'드디어 도착! 장풍으로 물리쳐요!'}:STAGES[(lv-1)%STAGES.length];
 const serpentLevel=lv=>Math.floor((lv-1)/STAGES.length)%2===0?1:0;   /* sea serpent, then dragon */
 /* seconds for the danger to arrive if nothing is cleared: shorter every level */
-const danger_time=()=>easy?Math.max(60,100-level*3):Math.max(35,65-level*3);
-const seconds_needed=()=>P.moves*(easy?Math.max(4.5,6.5-level*.02):Math.max(2.8,4.5-level*.01));
+const danger_time=()=>{const tier=tierOf(level), in_=Math.floor((level%50)/10);
+  return easy?Math.max(60,110-tier*12-in_):Math.max(35,70-tier*9-in_)};
+const seconds_needed=()=>{const tier=tierOf(level);return P.moves*(easy?Math.max(4.2,6.5-tier*.5):Math.max(2.8,4.5-tier*.35))};
 const knockback=()=>Math.max(.9,seconds_needed()/danger_time()-1);
-const loseText=()=>({snake:(serpentLevel(level)?'바다뱀이':'아기 용이')+' 간지럼을 태웠어요!',water:'꼬르륵! 물을 잔뜩 먹었어요!',
+const loseText=()=>isBoss(level)?bossOf(level).name+'의 마법에 걸렸어요!':({snake:(serpentLevel(level)?'바다뱀이':'아기 용이')+' 간지럼을 태웠어요!',water:'꼬르륵! 물을 잔뜩 먹었어요!',
   rock:'데굴데굴~ 바위가 콩 했어요!',ceiling:'으랏차… 납작꿍이 됐어요!',bridge:'풍덩~ 다리가 무너졌어요!'})[stageOf(level)];
 let drop=0;
 
 function backdrop(kind,t,v,floor){
+  if(kind==='boss'){sprite(hallArt(bossNo(level)%BOSSES.length),0,0,W,floor);return}
   if(kind==='snake'){sprite(serpentLevel(level)?ART.sea:ART.cave,0,0,W,floor);return}
   if(kind==='water'){sprite(ART.cave,0,0,W,floor);return}
   sprite(ART[kind],0,0,W,floor);
 }
 function doorAt(v,floor){sprite(escape?ART.open:ART.shut,W-v*1.28,floor-v*2.75,v*1.28,v*2.75)}
 function heroAtScene(t,v,floor,mood,squash=0){
-  const hx=v*4.35+escape*(W-v*.65-v*4.35), shake=mood==='scared'||mood==='hold'?Math.sin(t/45)*v*.03:0;
+  const hx=isBoss(level)?v*4.95:v*4.35+escape*(W-v*.65-v*4.35), shake=mood==='scared'||mood==='hold'?Math.sin(t/45)*v*.03:0;
   const bob=running&&mood!=='hold'?Math.abs(Math.sin(t/(escape?110:420)))*v*.07:0;
   sprite(ART.hero[cast>0&&!escape?'cast':mood],hx-v+shake,floor-v*3.05*(1-squash)-bob,v*2*(1+squash*.4),v*2.6*(1-squash));
   return hx;
@@ -590,7 +597,7 @@ function gravel(v,floor,lift=0){
 /* ---- fighting back: matched blocks become a blast, a drain, or birds bringing planks ---- */
 let pend=0, shots=[], hit=0, cast=0, aim={x:0,y:0}, dtNow=0, planks=[];
 const resetFight=()=>{pend=0;shots=[];hit=0;cast=0;planks=[]};
-const SHOUT={snake:['장풍!','퍽!'],rock:['장풍!','쾅!'],ceiling:['으랏차!','번쩍!'],water:['마개 열기!','콸콸 빠진다!'],bridge:['도와줘 새들아!','뚝딱뚝딱!']};
+const SHOUT={boss:['장풍!','으악!'],snake:['장풍!','퍽!'],rock:['장풍!','쾅!'],ceiling:['으랏차!','번쩍!'],water:['마개 열기!','콸콸 빠진다!'],bridge:['도와줘 새들아!','뚝딱뚝딱!']};
 function fight(dt){
   if(pend>0&&!escape&&(!shots.length||shots[shots.length-1].t>.4)){
     shots.push({t:0,amt:pend});pend=0;cast=.55;beep(300,.18);setTimeout(()=>beep(620,.2),90);
@@ -609,7 +616,7 @@ function shout(text,x,y,size){
   ctx.lineWidth=size*.22;ctx.strokeStyle=INK;ctx.strokeText(text,x,y);ctx.fillStyle='#ffe36a';ctx.fillText(text,x,y);
 }
 function drawFight(t,v,floor,kind){
-  const hx=v*4.35, from={x:hx-v*.95,y:floor-v*(kind==='bridge'?2.6:1.75)};
+  const hx=isBoss(level)?v*4.95:v*4.35, from={x:hx-v*.95,y:floor-v*(kind==='bridge'?2.6:1.75)};
   for(const s of shots){
     if(kind==='bridge')continue;
     const k=Math.min(1,s.t);
@@ -637,7 +644,74 @@ function bird(x,y,v,t){
   circle(x,y,v*.18,INK);circle(x,y,v*.155,'#7fd0ff');circle(x-v*.06,y-v*.03,v*.03,INK);circle(x+v*.06,y-v*.03,v*.03,INK);
   ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.moveTo(x-v*.05,y+v*.03);ctx.lineTo(x+v*.05,y+v*.03);ctx.lineTo(x,y+v*.11);ctx.fill();
 }
+/* ---- every 100th level: a journey's end and a bad king ---- */
+const BOSSES=[
+  {name:'심술 대왕',lair:'심술 성',skin:'#b6d96a',robe:'#7b3fc4',cape:'#c02f55',wall:'#3b2457',glow:'#d58cff'},
+  {name:'얼음 마녀 여왕',lair:'얼음 궁전',skin:'#cfe9ff',robe:'#2f7fd1',cape:'#8fe0ff',wall:'#1d4a70',glow:'#aef2ff'},
+  {name:'불꽃 대마왕',lair:'불꽃 요새',skin:'#ff8a6a',robe:'#5a1c2c',cape:'#ff7a1f',wall:'#571a18',glow:'#ffb13d'},
+  {name:'문어 폭군',lair:'깊은 바다 궁전',skin:'#ff9ccb',robe:'#146b6e',cape:'#3a2f8f',wall:'#0e3d52',glow:'#5dffd2'}];
+const isBoss=lv=>lv%100===0;
+const bossNo=lv=>Math.max(0,Math.ceil(lv/100)-1);            /* which king this hundred leads to */
+const bossOf=lv=>{const n=bossNo(lv),b=BOSSES[n%BOSSES.length];return n<BOSSES.length?b:{...b,name:'더 강해진 '+b.name}};
+const crowns=level_=>Math.floor((level_-1)/100);             /* kings beaten so far */
+
+const bossArts={}, hallArts={};
+function bossArt(i){
+  if(bossArts[i])return bossArts[i];
+  const b=BOSSES[i], line='stroke="'+INK+'" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"';
+  const extra=[
+    '<path d="M62 150q58 92 116 0q-14 44-58 52q-44-8-58-52z" fill="#4b2a63" '+line+'/>',
+    '<path d="M56 96Q20 180 44 230Q70 200 66 150ZM184 96Q220 180 196 230Q170 200 174 150Z" fill="#f4fbff" '+line+'/>',
+    '<path d="M62 74Q22 62 26 14Q52 42 80 50ZM178 74Q218 62 214 14Q188 42 160 50Z" fill="#3a1a1a" '+line+'/>',
+    '<g fill="none" stroke="'+b.skin+'" stroke-width="17" stroke-linecap="round"><path d="M78 148Q62 196 34 196M104 160Q104 212 82 224M136 160Q136 212 158 224M162 148Q178 196 206 196"/></g>'][i];
+  return bossArts[i]=svg(240,290,'<defs>'+grad('r',b.robe,'#160c24')+'</defs>'+
+    '<path d="M62 150Q8 210 12 280Q60 262 84 280H156Q180 262 228 280Q232 210 178 150Z" fill="'+b.cape+'" '+line+'/>'+
+    '<path d="M70 160Q52 230 58 280H182Q188 230 170 160Z" fill="url(#r)" '+line+'/>'+
+    '<path d="M70 222h100" stroke="#ffd34d" stroke-width="16"/><circle cx="120" cy="222" r="13" fill="'+b.glow+'" '+line+'/>'+
+    '<path d="M212 92V268" stroke="#8a5a2b" stroke-width="12" stroke-linecap="round"/><circle cx="212" cy="78" r="22" fill="'+b.glow+'" '+line+'/>'+
+    '<ellipse cx="120" cy="112" rx="66" ry="60" fill="'+b.skin+'" '+line+'/>'+extra+
+    '<path d="M66 82l42 20M174 82l-42 20" fill="none" stroke="'+INK+'" stroke-width="11" stroke-linecap="round"/>'+
+    '<ellipse cx="93" cy="112" rx="15" ry="13" fill="#fff36a" '+line+'/><ellipse cx="147" cy="112" rx="15" ry="13" fill="#fff36a" '+line+'/><circle cx="96" cy="114" r="6" fill="'+INK+'"/><circle cx="144" cy="114" r="6" fill="'+INK+'"/>'+
+    '<path d="M86 146Q120 134 154 146Q142 170 120 168Q98 170 86 146Z" fill="#5a1426" '+line+'/><path d="M96 144l8 14 8-15M128 143l8 15 8-14" fill="#fff" stroke="'+INK+'" stroke-width="3"/>'+
+    '<path d="M62 68L54 8L88 40L120 2L152 40L186 8L178 68Q120 48 62 68Z" fill="#ffd34d" '+line+'/><circle cx="120" cy="40" r="10" fill="#ff4f6d" '+line+'/><circle cx="84" cy="52" r="6" fill="#5ee0ff"/><circle cx="156" cy="52" r="6" fill="#5ee0ff"/>'+
+    '<circle cx="212" cy="190" r="15" fill="'+b.skin+'" '+line+'/>');
+}
+function hallArt(i){
+  if(hallArts[i])return hallArts[i];
+  const b=BOSSES[i];
+  const window_=x=>'<path d="M'+x+' 300V130q40-70 80 0v170z" fill="#120a22" stroke="'+b.glow+'" stroke-width="7"/><path d="M'+(x+40)+' 80v220M'+x+' 190h80" stroke="'+b.glow+'" stroke-width="4" opacity=".7"/>';
+  const banner=x=>'<path d="M'+x+' 0h60v170l-30-28-30 28z" fill="'+b.cape+'" stroke="'+INK+'" stroke-width="5"/><circle cx="'+(x+30)+'" cy="70" r="16" fill="#ffd34d" stroke="'+INK+'" stroke-width="4"/>';
+  return hallArts[i]=svg(700,500,'<rect width="700" height="500" fill="'+b.wall+'"/>'+window_(130)+window_(490)+banner(40)+banner(600)+banner(320)+
+    '<rect y="400" width="700" height="100" fill="#1d1430"/><path d="M0 425h700v75H0z" fill="#8f1f3d"/><path d="M0 436h700M0 488h700" stroke="#ffd34d" stroke-width="6"/>');
+}
+const crownArt=()=>svg(120,100,'<path d="M12 80L4 14L40 42L60 6L80 42L116 14L108 80Z" fill="#ffd34d" stroke="'+INK+'" stroke-width="6" stroke-linejoin="round"/><rect x="12" y="76" width="96" height="18" rx="6" fill="#f0a80c" stroke="'+INK+'" stroke-width="5"/><circle cx="60" cy="52" r="10" fill="#ff4f6d" stroke="'+INK+'" stroke-width="4"/>');
+
+function drawBoss(t,v,floor,mood){
+  const i=bossNo(level)%BOSSES.length, b=BOSSES[i], beaten=escape;
+  const k=Math.min(1,shown), bw=v*2.35, bh=bw*290/240;
+  const bx=v*.15+k*v*1.45, by=floor-bh-v*.45+Math.sin(t/420)*v*.14;
+  const hx=heroAtScene(t,v,floor,mood);
+  ctx.save();ctx.translate(bx+bw/2,by+bh/2);
+  if(beaten){ctx.rotate(beaten*11);ctx.scale(1-beaten,1-beaten)}
+  else{
+    const g=ctx.createRadialGradient(0,0,0,0,0,bw*.75);g.addColorStop(0,b.glow+'88');g.addColorStop(1,b.glow+'00');circle(0,0,bw*.75,g);
+    if(hit>0)ctx.translate(Math.sin(t/18)*v*.12,0);
+  }
+  if(!beaten||beaten<.98)sprite(bossArt(i),-bw/2,-bh/2,bw,bh);
+  ctx.restore();
+  aim={x:bx+bw/2,y:by+bh*.55};
+  if(running)for(let n=0;n<3;n++){                              /* dark magic creeping toward the hero */
+    const p=(t/(1500-k*700)+n/3)%1, x=bx+bw*.95+(hx-v*.8-bx-bw*.95)*p*(.35+k*.65), y=by+bh*.45+Math.sin(p*6+n)*v*.25;
+    circle(x,y,v*(.2+p*.1),'rgba(20,6,30,.75)');circle(x,y,v*.09,b.glow);
+  }
+  if(beaten)for(let n=0;n<14;n++){const a=n*.45+t/200,d=beaten*v*2.6;shout('★',bx+bw/2+Math.cos(a)*d,by+bh/2+Math.sin(a)*d*.7,v*.36)}
+  const hp=Math.max(0,1-cleared/P.goal);                        /* the king's strength is what is left to clear */
+  box(v*.2,v*.14,W-v*.4,v*.5,v*.25,'rgba(10,8,25,.8)');
+  ctx.font=Math.round(v*.3)+'px Jua,system-ui';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(bossOf(level).name,v*.42,v*.4);
+  const x0=v*2.9,w=W-v*3.3;box(x0,v*.29,w,v*.2,v*.1,'#3a1c2c');if(hp>0)box(x0,v*.29,w*hp,v*.2,v*.1,'#ff4f6d');
+}
 const SCENES={
+  boss:drawBoss,
   snake(t,v,floor,mood){
     doorAt(v,floor); heroAtScene(t,v,floor,mood);
     drawChaser(t,shown,serpentLevel(level));
@@ -727,7 +801,7 @@ function draw(t,dt){
   drop=lost()?Math.min(1,drop+dt*1.6):0;
   dtNow=dt;fight(dt);
   backdrop(kind,t,v,floor);
-  if(escape){const g=ctx.createRadialGradient(W-v*.6,floor-v*1.4,0,W-v*.6,floor-v*1.4,v*3);g.addColorStop(0,'rgba(255,240,150,.8)');g.addColorStop(1,'rgba(255,240,150,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,floor)}
+  if(escape&&kind!=='boss'){const g=ctx.createRadialGradient(W-v*.6,floor-v*1.4,0,W-v*.6,floor-v*1.4,v*3);g.addColorStop(0,'rgba(255,240,150,.8)');g.addColorStop(1,'rgba(255,240,150,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,floor)}
   const mood=escape?'happy':shown>.55?'scared':'ok';
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,floor);ctx.clip();
   SCENES[kind](t,v,floor,mood);
@@ -781,7 +855,7 @@ function frame(now){
     if(danger>.65){beat-=dt;if(beat<=0){beat=1.25-danger*.7;beep(90,.12);setTimeout(()=>beep(70,.14),140)}}
     if(danger>=1){if(busy||pend||shots.length)danger=.999;else{danger=1;lose()}}
   }
-  if(escape>0&&escape<1)escape=Math.min(1,escape+dt*1.3);
+  if(escape>0&&escape<1)escape=Math.min(1,escape+dt*(isBoss(level)?.6:1.3));
   flow(); draw(now,dt); requestAnimationFrame(frame);
 }
 
@@ -825,12 +899,13 @@ function stop(){running=false;game++}
 function menu(){
   if(!me){nameView();return}
   stop();
-  const p=plan(level);
-  show('<div class="art"><img alt="바다뱀" src="'+ART.head[1].src+'"><img class="main" alt="탐험가" src="'+ART.hero.ok.src+'"><img alt="아기 용" src="'+ART.head[0].src+'"></div><h1>길을 열어줘!</h1><button class="btn" data-a="who">🙂 '+esc(me)+' (바꾸기)</button>'+
-    '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
+  const p=plan(level), B=bossOf(level), next=Math.ceil(level/100)*100, won=crowns(level);
+  show((isBoss(level)?'<div class="art"><img class="main" alt="" src="'+bossArt(bossNo(level)%BOSSES.length).src+'"><img alt="" src="'+ART.hero.ok.src+'"></div>':'<div class="art"><img alt="바다뱀" src="'+ART.head[1].src+'"><img class="main" alt="탐험가" src="'+ART.hero.ok.src+'"><img alt="아기 용" src="'+ART.head[0].src+'"></div>')+'<h1>길을 열어줘!</h1><button class="btn" data-a="who">🙂 '+esc(me)+' (바꾸기)</button>'+
+    '<p style="color:#ffe36a">'+(isBoss(level)?'👑 악당 왕과의 대결!':'🗺️ '+B.lair+'까지 '+(next-level)+'단계')+(won?' · 물리친 왕 👑×'+won:'')+'</p>'+
+    '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 8</p>');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 9</p>');
 }
 function help(){
   stop();
@@ -849,7 +924,7 @@ function nameView(){
 }
 function rankView(){
   stop();
-  const rows=ranking().map(([n,l],i)=>'<li class="'+(n===me?'me':'')+'"><span>'+(['🥇','🥈','🥉'][i]||'🙂')+' '+esc(n)+'</span><span>'+l+'단계</span></li>').join('');
+  const rows=ranking().map(([n,l],i)=>'<li class="'+(n===me?'me':'')+'"><span>'+(['🥇','🥈','🥉'][i]||'🙂')+' '+esc(n)+'</span><span>'+(crowns(l)?'👑×'+crowns(l)+' ':'')+l+'단계</span></li>').join('');
   const note=netState==='on'?'':netState==='failed'?'<p>지금은 가족과 연결할 수 없어요.<br>이 휴대폰의 기록만 보여요.</p>':'<p>가족 기록을 불러오는 중…</p>';
   show('<h1>👨‍👩‍👧 우리 가족</h1><ol>'+rows+'</ol>'+note+
     (netState==='on'?'<button class="btn alt" data-a="invite">📨 가족 초대 링크 복사</button><p id="copied"></p>':'')+
@@ -858,11 +933,13 @@ function rankView(){
 function save(){const p=mine();p.level=level;p.best=Math.max(p.best,level);store('path-players',players);upload()}
 function win(){
   const stars=danger<.4?3:danger<.7?2:1;
-  stop(); escape=.01; $('msg').textContent='탈출 성공!';
+  const king=isBoss(level)?bossOf(level):null;
+  stop(); escape=.01; $('msg').textContent=king?'승리!':'탈출 성공!';
   level++; save();
   [523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*130));
   const g=game;
-  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>탈출 성공!</h1><p class="stars">'+'⭐'.repeat(stars)+'</p><button class="btn" data-a="next">다음 단계 ▶</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족 순위</button><button class="btn" data-a="back">🏠 그만하고 홈으로</button>')},1100);
+  if(king)[523,659,784,1047,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3),600+i*170));
+  setTimeout(()=>{if(g===game)show((king?'<div class="art"><img class="main" alt="왕관" src="'+crownArt().src+'"></div><div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>'+king.name+' 격파!</h1><p>'+king.lair+'에 평화가 찾아왔어요.<br>왕관 '+crowns(level)+'개를 모았어요! 👑</p>':'<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>탈출 성공!</h1>')+'<p class="stars">'+'⭐'.repeat(stars)+'</p><button class="btn" data-a="next">다음 단계 ▶</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족 순위</button><button class="btn" data-a="back">🏠 그만하고 홈으로</button>')},king?2200:1100);
 }
 function lose(){
   stop(); beep(300,.3); danger=1;
