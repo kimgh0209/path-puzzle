@@ -228,7 +228,7 @@ function blast(list,keep=new Set()){
   if(n){score(n);beep(420+Math.min(n,14)*40,.16)}
 }
 function beam(r,c){fx.push({beam:true,r,c,t:1})}
-function score(n){cleared+=n;danger=Math.max(0,danger-n/P.goal*.9);drain(n);hud()}
+function score(n){cleared+=n;pend+=n/P.goal*.9;drain(n);hud()}
 function fall(){
   for(let c=0;c<COLS;c++){
     let w=ROWS-1;
@@ -374,17 +374,22 @@ const radial=(id,a,b)=>'<radialGradient id="'+id+'" cx=".35" cy=".3" r=".8"><sto
 /* hero: a little explorer */
 function heroArt(mood){
   const line='stroke="'+INK+'" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
-  const arm=mood==='happy'||mood==='hold'
+  const push=d=>'<path d="'+d+'" fill="none" stroke="'+INK+'" stroke-width="30" stroke-linecap="round"/><path d="'+d+'" fill="none" stroke="#f08a3c" stroke-width="21" stroke-linecap="round"/>';
+  const arm=mood==='cast'
+    ?push('M58 172Q30 172 14 156')+push('M146 176Q96 214 22 186')+'<circle cx="13" cy="154" r="15" fill="#ffd9b3" '+line+'/><circle cx="20" cy="186" r="15" fill="#ffd9b3" '+line+'/>'
+    :mood==='happy'||mood==='hold'
     ?'<path d="M52 172Q18 158 22 112" fill="none" stroke="'+INK+'" stroke-width="30" stroke-linecap="round"/><path d="M52 172Q18 158 22 112" fill="none" stroke="#f08a3c" stroke-width="21" stroke-linecap="round"/><circle cx="22" cy="106" r="13" fill="#ffd9b3" '+line+'/><path d="M148 172Q182 158 178 112" fill="none" stroke="'+INK+'" stroke-width="30" stroke-linecap="round"/><path d="M148 172Q182 158 178 112" fill="none" stroke="#f08a3c" stroke-width="21" stroke-linecap="round"/><circle cx="178" cy="106" r="13" fill="#ffd9b3" '+line+'/>'
     :'<path d="M54 170Q30 190 38 214" fill="none" stroke="'+INK+'" stroke-width="30" stroke-linecap="round"/><path d="M54 170Q30 190 38 214" fill="none" stroke="#f08a3c" stroke-width="21" stroke-linecap="round"/><circle cx="38" cy="217" r="13" fill="#ffd9b3" '+line+'/><path d="M146 170Q170 190 162 214" fill="none" stroke="'+INK+'" stroke-width="30" stroke-linecap="round"/><path d="M146 170Q170 190 162 214" fill="none" stroke="#f08a3c" stroke-width="21" stroke-linecap="round"/><circle cx="162" cy="217" r="13" fill="#ffd9b3" '+line+'/>';
-  const eyes=mood==='hold'
+  const eyes=mood==='cast'
+    ?'<path d="M62 82l30 10M138 82l-30 10" fill="none" '+line+'/><ellipse cx="78" cy="101" rx="8" ry="9" fill="'+INK+'"/><ellipse cx="122" cy="101" rx="8" ry="9" fill="'+INK+'"/>'
+    :mood==='hold'
     ?'<path d="M64 92l22 10-22 8M136 92l-22 10 22 8" fill="none" '+line+'/>'
     :mood==='happy'
     ?'<path d="M66 100q11-14 22 0M112 100q11-14 22 0" fill="none" '+line+'/>'
     :mood==='scared'
     ?'<circle cx="76" cy="98" r="14" fill="#fff" '+line+'/><circle cx="124" cy="98" r="14" fill="#fff" '+line+'/><circle cx="76" cy="99" r="5" fill="'+INK+'"/><circle cx="124" cy="99" r="5" fill="'+INK+'"/>'
     :'<ellipse cx="77" cy="98" rx="9" ry="11" fill="'+INK+'"/><ellipse cx="123" cy="98" rx="9" ry="11" fill="'+INK+'"/><circle cx="80" cy="93" r="3.5" fill="#fff"/><circle cx="126" cy="93" r="3.5" fill="#fff"/>';
-  const mouth=mood==='hold'?'<path d="M82 134h36v12h-36zM94 134v12M106 134v12" fill="#fff" '+line+'/>':mood==='scared'?'<ellipse cx="100" cy="139" rx="11" ry="13" fill="#8a2f3b" '+line+'/>':mood==='happy'?'<path d="M82 130q18 30 36 0z" fill="#8a2f3b" '+line+'/>':'<path d="M90 134q10 10 20 0" fill="none" '+line+'/>';
+  const mouth=mood==='cast'?'<ellipse cx="100" cy="138" rx="16" ry="11" fill="#8a2f3b" '+line+'/>':mood==='hold'?'<path d="M82 134h36v12h-36zM94 134v12M106 134v12" fill="#fff" '+line+'/>':mood==='scared'?'<ellipse cx="100" cy="139" rx="11" ry="13" fill="#8a2f3b" '+line+'/>':mood==='happy'?'<path d="M82 130q18 30 36 0z" fill="#8a2f3b" '+line+'/>':'<path d="M90 134q10 10 20 0" fill="none" '+line+'/>';
   return svg(200,260,'<defs>'+radial('s','#ffe9d0','#f7c08f')+grad('j','#ffa24d','#d9601f')+grad('h','#f3d38a','#b98a3e')+'</defs>'+
     '<rect x="30" y="152" width="140" height="70" rx="24" fill="#3d7a58" '+line+'/>'+
     '<path d="M70 226v24M130 226v24" stroke="'+INK+'" stroke-width="30" stroke-linecap="round"/><path d="M70 228v20M130 228v20" stroke="#4b3a63" stroke-width="20" stroke-linecap="round"/>'+
@@ -468,7 +473,7 @@ const lava=()=>svg(700,500,'<defs>'+grad('k','#1b0f2e','#c4461f')+'</defs><rect 
 const boulder=()=>svg(200,200,'<defs>'+radial('s','#d8d3e0','#6f687f')+'</defs><path d="M60 12Q110-4 156 30Q202 70 190 124Q176 186 108 194Q40 200 14 144Q-8 90 18 56Q34 24 60 12Z" fill="url(#s)" stroke="#2a1f3d" stroke-width="7"/>'+
   '<path d="M52 56l30 22-6 30M150 60l-20 26 18 24M80 160l24-20 32 14M36 118l26 6" fill="none" stroke="#4d475c" stroke-width="7" stroke-linecap="round"/>');
 const slab=()=>svg(550,120,'<defs>'+grad('s','#d9c9a8','#8f7a5a')+'</defs><rect x="5" y="5" width="540" height="104" rx="16" fill="url(#s)" stroke="#2a1f3d" stroke-width="8"/><path d="M110 8l14 40-18 30M300 108l-10-38 20-26M440 8l-16 46 22 20" fill="none" stroke="#5a4a34" stroke-width="6" stroke-linecap="round"/><path d="M14 90h522" stroke="#6f5c40" stroke-width="10"/><g fill="#5a4a34"><circle cx="50" cy="38" r="8"/><circle cx="200" cy="56" r="10"/><circle cx="380" cy="40" r="8"/><circle cx="505" cy="60" r="9"/></g>');
-const ART={rock:hills(),ceiling:temple(),bridge:lava(),boulder:boulder(),slab:slab(),hero:{hold:heroArt('hold'),ok:heroArt('ok'),scared:heroArt('scared'),happy:heroArt('happy')},head:CHASER.map(c=>headArt(c.light,c.dark,c.belly,c.horns)),sea:seaBg(),cave:caveBg(),
+const ART={rock:hills(),ceiling:temple(),bridge:lava(),boulder:boulder(),slab:slab(),hero:{cast:heroArt('cast'),hold:heroArt('hold'),ok:heroArt('ok'),scared:heroArt('scared'),happy:heroArt('happy')},head:CHASER.map(c=>headArt(c.light,c.dark,c.belly,c.horns)),sea:seaBg(),cave:caveBg(),
   shut:doorArt(false),open:doorArt(true),gem:GEM.map((_,k)=>Object.fromEntries(['n','h','v','b'].map(s=>[s,gemArt(k,s)]))),
   rainbow:rainbowArt(),crate:crateArt(),ice:iceArt(),stones:[stoneArt('#ffffff','#b9b4c2'),stoneArt('#efeaf0','#9d97ab'),stoneArt('#fff6e4','#c3ad95')]};
 /* bitmaps are cached at the size they are drawn */
@@ -567,7 +572,7 @@ function doorAt(v,floor){sprite(escape?ART.open:ART.shut,W-v*1.28,floor-v*2.75,v
 function heroAtScene(t,v,floor,mood,squash=0){
   const hx=v*4.35+escape*(W-v*.65-v*4.35), shake=mood==='scared'||mood==='hold'?Math.sin(t/45)*v*.03:0;
   const bob=running&&mood!=='hold'?Math.abs(Math.sin(t/(escape?110:420)))*v*.07:0;
-  sprite(ART.hero[mood],hx-v+shake,floor-v*3.05*(1-squash)-bob,v*2*(1+squash*.4),v*2.6*(1-squash));
+  sprite(ART.hero[cast>0&&!escape?'cast':mood],hx-v+shake,floor-v*3.05*(1-squash)-bob,v*2*(1+squash*.4),v*2.6*(1-squash));
   return hx;
 }
 function gravel(v,floor,lift=0){
@@ -578,10 +583,61 @@ function gravel(v,floor,lift=0){
     sprite(ART.stones[(q+h)%3],(x+.5)*s-z/2+(h%5-2)*s*.17,(y+.5)*s-z/2+(h%3-1)*s*.22-lift,z,z);
   }
 }
+/* ---- fighting back: matched blocks become a blast, a drain, or birds bringing planks ---- */
+let pend=0, shots=[], hit=0, cast=0, aim={x:0,y:0}, dtNow=0, planks=[];
+const resetFight=()=>{pend=0;shots=[];hit=0;cast=0;planks=[]};
+const SHOUT={snake:['장풍!','퍽!'],rock:['장풍!','쾅!'],ceiling:['으랏차!','번쩍!'],water:['마개 열기!','콸콸 빠진다!'],bridge:['도와줘 새들아!','뚝딱뚝딱!']};
+function fight(dt){
+  if(pend>0&&!escape&&(!shots.length||shots[shots.length-1].t>.4)){
+    shots.push({t:0,amt:pend});pend=0;cast=.55;beep(300,.18);setTimeout(()=>beep(620,.2),90);
+  }
+  for(const s of shots)s.t+=dt/.45;
+  while(shots.length&&shots[0].t>=1){danger=Math.max(0,danger-shots.shift().amt);hit=.7;beep(150,.2)}
+  cast=Math.max(0,cast-dt);hit=Math.max(0,hit-dt);
+}
+function orb(x,y,r){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,'#fff');g.addColorStop(.35,'#9ff1ff');g.addColorStop(1,'rgba(60,160,255,0)');
+  circle(x,y,r,g);
+}
+function shout(text,x,y,size){
+  ctx.font=Math.round(size)+'px Jua,system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineWidth=size*.22;ctx.strokeStyle=INK;ctx.strokeText(text,x,y);ctx.fillStyle='#ffe36a';ctx.fillText(text,x,y);
+}
+function drawFight(t,v,floor,kind){
+  const hx=v*4.35, from={x:hx-v*.95,y:floor-v*(kind==='bridge'?2.6:1.75)};
+  for(const s of shots){
+    if(kind==='bridge')continue;
+    const k=Math.min(1,s.t);
+    for(let i=4;i>=0;i--){
+      const q=Math.max(0,k-i*.07);
+      orb(from.x+(aim.x-from.x)*q,from.y+(aim.y-from.y)*q-Math.sin(q*Math.PI)*v*.35,v*(.62-i*.09));
+    }
+  }
+  if(cast>0&&kind!=='bridge')orb(from.x,from.y,v*(.35+Math.sin(t/40)*.08));
+  if(cast>.1)shout(SHOUT[kind][0],v*4.3,floor-v*3.45,v*.42);
+  if(hit>0){
+    const k=1-hit/.7;
+    if(kind!=='water'&&kind!=='bridge'){
+      ctx.strokeStyle='rgba(255,255,255,'+(1-k)+')';ctx.lineWidth=v*.12*(1-k)+1;ctx.beginPath();ctx.arc(aim.x,aim.y,v*(.3+k*1.1),0,7);ctx.stroke();
+      for(let i=0;i<4;i++){const a=t/130+i*1.57;shout('★',aim.x+Math.cos(a)*v*.65,aim.y+Math.sin(a)*v*.28-v*.35,v*.3)}
+    }
+    shout(SHOUT[kind][1],Math.max(v*1.2,Math.min(W-v*1.6,aim.x)),aim.y+v*.65,v*.46);
+  }
+}
+/* a little bird that carries a plank back */
+function bird(x,y,v,t){
+  const flap=Math.sin(t/55)*v*.16;
+  ctx.strokeStyle=INK;ctx.lineWidth=2;
+  for(const d of [-1,1]){ctx.fillStyle='#4fb8ff';ctx.beginPath();ctx.moveTo(x+d*v*.08,y);ctx.quadraticCurveTo(x+d*v*.34,y-v*.3-flap,x+d*v*.46,y-flap);ctx.quadraticCurveTo(x+d*v*.28,y+v*.04,x+d*v*.08,y+v*.08);ctx.fill();ctx.stroke()}
+  circle(x,y,v*.18,INK);circle(x,y,v*.155,'#7fd0ff');circle(x-v*.06,y-v*.03,v*.03,INK);circle(x+v*.06,y-v*.03,v*.03,INK);
+  ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.moveTo(x-v*.05,y+v*.03);ctx.lineTo(x+v*.05,y+v*.03);ctx.lineTo(x,y+v*.11);ctx.fill();
+}
 const SCENES={
   snake(t,v,floor,mood){
     doorAt(v,floor); heroAtScene(t,v,floor,mood);
     drawChaser(t,shown,serpentLevel(level));
+    const hp=along(LEN*(.16+.84*Math.min(1,shown)));aim={x:hp.x*v,y:hp.y*v};
     gravel(v,floor);
   },
   water(t,v,floor,mood){
@@ -598,6 +654,10 @@ const SCENES={
       const k=(t/900+i/7)%1, y=floor-v*1.65-k*(floor-v*1.65-top);
       ctx.strokeStyle='rgba(255,255,255,'+(1-k)+')';ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx+v*.15+Math.sin(k*9+i)*v*.2,y,v*(.05+k*.09),0,7);ctx.stroke();
     }
+    const dx=v*2;aim={x:dx,y:floor-v*.28};
+    box(dx-v*.45,floor-v*.2,v*.9,v*.2,v*.06,'#4a4f68');
+    if(hit>0){ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=v*.07;
+      for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(dx,floor-v*(.25+i*.22),v*(.22+i*.17),v*(.07+i*.03),0,t/60+i,t/60+i+4.6);ctx.stroke()}}
     const px=v*.55;box(px-v*.3,0,v*.6,v*.9,v*.1,'#8a8fa8');box(px-v*.4,v*.75,v*.8,v*.25,v*.08,'#5c617c');   /* pouring pipe */
     if(running){ctx.fillStyle='rgba(130,215,255,.8)';ctx.fillRect(px-v*.2+Math.sin(t/60)*2,v,v*.4,Math.max(0,top-v));
       for(let i=0;i<6;i++)circle(px+Math.cos(i*1.4+t/120)*v*.45,top-Math.abs(Math.sin(i+t/150))*v*.3,v*.08,'#e6faff')}
@@ -609,6 +669,7 @@ const SCENES={
     doorAt(v,floor); heroAtScene(t,v,floor,mood);
     const r=v*.82, k=Math.min(1,shown), ax=v*.2, ay=v*1.15, bx=v*3.3, by=floor-v*.72;
     const x=ax+(bx-ax)*k, y=ay+(by-ay)*k-r*.86-(running?Math.abs(Math.sin(t/(150-level*3>70?150-level*3:70)))*v*.12:0);
+    aim={x,y};
     ctx.save();ctx.translate(x,y);ctx.rotate(k*9+Math.sin(t/180)*.12);sprite(ART.boulder,-r,-r,r*2,r*2);ctx.restore();
     if(running)for(let i=0;i<5;i++)circle(x-r*.8-((t/6+i*23)%40),y+r*.7-Math.sin(i+t/90)*v*.12,v*.07,'rgba(230,205,170,.75)');
     for(let i=0;i<6;i++){                                              /* stones dropping from the cliff */
@@ -621,6 +682,7 @@ const SCENES={
     const low=v*1+Math.min(1,shown)*v*2.3, hands=floor-v*2;
     const squash=escape?0:Math.max(0,Math.min(.3,(low-hands)/(v*3)));
     heroAtScene(t,v,floor,escape?'happy':'hold',squash);
+    aim={x:v*4.35,y:low-v*.25};
     const x=v*.4,w=v*5.5, sh=running?Math.sin(t/50)*v*.025*(.3+shown):0;
     for(const cx of [x+v*.5,x+w-v*.5]){ctx.strokeStyle='#4a3a2a';ctx.lineWidth=v*.14;ctx.setLineDash([v*.22,v*.1]);ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,low-v*1.1);ctx.stroke();ctx.setLineDash([])}
     sprite(ART.slab,x+sh,low-v*1.2,w,v*1.2);
@@ -636,13 +698,20 @@ const SCENES={
     ctx.save();ctx.translate(0,-v*.9);doorAt(v,floor);ctx.restore();
     const hx=heroAtScene(t,v,deck+(lost()?drop*v*3:0),mood);
     const pw=v*.62, n=Math.ceil(W/pw), gone=Math.min(1,shown)*7.4;
+    aim={x:Math.max(v,Math.min(gone,6)*pw),y:deck};
     for(let i=0;i<n;i++){
-      const left=i*pw, under=left<v*5.1;
+      const left=i*pw, under=left<v*5.1, p=planks[i]||(planks[i]={f:0,back:false});
+      const missing=under&&!escape&&i+1<=gone;
+      if(missing){p.back=false;p.f=Math.min(1,p.f+dtNow*2.2)}
+      else if(p.f>0){if(p.f>=1)p.back=true;p.f=Math.max(0,p.f-dtNow*(p.back?1.3:4))}
+      if(missing&&p.f>=1)continue;
       let dy=Math.sin(i*.8)*v*.04, rot=0;
-      if(under&&i<gone&&!escape){const f=Math.min(1,gone-i);if(f>=1)continue;dy+=f*f*v*1.4;rot=f*.9}
-      else if(under&&i<gone+1.2&&running){rot=Math.sin(t/55+i)*.09}
+      if(p.back)dy-=p.f*v*2.6;
+      else if(p.f>0){dy+=p.f*p.f*v*1.4;rot=p.f*.9}
+      else if(under&&i<gone+1.2&&running)rot=Math.sin(t/55+i)*.09;
       ctx.save();ctx.translate(left+pw/2,deck+dy+v*.14);ctx.rotate(rot);
       box(-pw/2+1,-v*.14,pw-2,v*.3,v*.06,INK);box(-pw/2+3,-v*.12,pw-6,v*.24,v*.05,i%2?'#b9793f':'#c98a4b');ctx.restore();
+      if(p.back&&p.f>0)bird(left+pw/2,deck+dy-v*.22,v,t+i*90);
     }
     gravel(v,floor,v*.9);
   }};
@@ -652,11 +721,13 @@ function draw(t,dt){
   ctx.clearRect(0,0,W,floor+ROWS*U);
   shown+=(danger-shown)*Math.min(1,dt*(danger<shown?1.4:6));
   drop=lost()?Math.min(1,drop+dt*1.6):0;
+  dtNow=dt;fight(dt);
   backdrop(kind,t,v,floor);
   if(escape){const g=ctx.createRadialGradient(W-v*.6,floor-v*1.4,0,W-v*.6,floor-v*1.4,v*3);g.addColorStop(0,'rgba(255,240,150,.8)');g.addColorStop(1,'rgba(255,240,150,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,floor)}
   const mood=escape?'happy':shown>.55?'scared':'ok';
   ctx.save();ctx.beginPath();ctx.rect(0,0,W,floor);ctx.clip();
   SCENES[kind](t,v,floor,mood);
+  drawFight(t,v,floor,kind);
   if(running&&danger>.65){
     const g=ctx.createRadialGradient(W/2,floor/2,floor*.3,W/2,floor/2,W*.75);
     g.addColorStop(0,'rgba(255,40,40,0)');g.addColorStop(1,'rgba(255,40,40,'+(.25+.25*Math.sin(t/130))+')');
@@ -704,7 +775,7 @@ function frame(now){
     if(!busy){idle+=dt;if(idle>5&&!hint)hint=findMove()}
     danger+=dt/danger_time();
     if(danger>.65){beat-=dt;if(beat<=0){beat=1.25-danger*.7;beep(90,.12);setTimeout(()=>beep(70,.14),140)}}
-    if(danger>=1){if(busy)danger=.999;else{danger=1;lose()}}
+    if(danger>=1){if(busy||pend||shots.length)danger=.999;else{danger=1;lose()}}
   }
   if(escape>0&&escape<1)escape=Math.min(1,escape+dt*1.3);
   flow(); draw(now,dt); requestAnimationFrame(frame);
@@ -738,7 +809,7 @@ cv.addEventListener('pointermove',e=>{
 function show(html,name=''){view=name;card.innerHTML=html;overlay.hidden=false}
 function setup(){
   P=plan(level); COLS=P.cols; ROWS=P.rows; limit=Math.ceil(P.moves*(easy?1.5:1));
-  cleared=used=danger=shown=escape=idle=beat=drop=0; sel=hint=start=null; fx=[];
+  cleared=used=danger=shown=escape=idle=beat=drop=0;resetFight(); sel=hint=start=null; fx=[];
   fillSand(); newGrid(); fit();
 }
 function begin(){
@@ -755,7 +826,7 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 6</p>');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 7</p>');
 }
 function help(){
   stop();
@@ -787,12 +858,12 @@ function win(){
   level++; save();
   [523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*130));
   const g=game;
-  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>탈출 성공!</h1><p class="stars">'+'⭐'.repeat(stars)+'</p><button class="btn" data-a="next">다음 단계 ▶</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족 순위</button>')},1100);
+  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>탈출 성공!</h1><p class="stars">'+'⭐'.repeat(stars)+'</p><button class="btn" data-a="next">다음 단계 ▶</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족 순위</button><button class="btn" data-a="back">🏠 그만하고 홈으로</button>')},1100);
 }
 function lose(){
   stop(); beep(300,.3); danger=1;
   const g=game;
-  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.scared.src+'">'+(stageOf(level)==='snake'?'<img alt="" src="'+ART.head[serpentLevel(level)].src+'">':'')+'</div><h1>간질간질~</h1><p>'+loseText()+'</p><button class="btn" data-a="next">다시 하기 ↻</button>')},700);
+  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.scared.src+'">'+(stageOf(level)==='snake'?'<img alt="" src="'+ART.head[serpentLevel(level)].src+'">':'')+'</div><h1>간질간질~</h1><p>'+loseText()+'</p><button class="btn" data-a="next">다시 하기 ↻</button><button class="btn" data-a="back">🏠 그만하고 홈으로</button>')},700);
 }
 card.addEventListener('click',e=>{
   const a=e.target.dataset.a; if(!a)return;
