@@ -228,7 +228,7 @@ function blast(list,keep=new Set()){
   if(n){score(n);beep(420+Math.min(n,14)*40,.16)}
 }
 function beam(r,c){fx.push({beam:true,r,c,t:1})}
-function score(n){cleared+=n;danger=Math.max(0,danger-n/P.goal*1.4);drain(n);hud()}
+function score(n){cleared+=n;danger=Math.max(0,danger-n/P.goal*.9);drain(n);hud()}
 function fall(){
   for(let c=0;c<COLS;c++){
     let w=ROWS-1;
@@ -507,7 +507,7 @@ function pipe(width,style){
 function drawChaser(t,progress,sea){
   const v=V, c=CHASER[sea?1:0];
   pipe(v*1.04,'#f3fbff');pipe(v*.93,sea?'rgba(20,80,120,.75)':'rgba(45,20,50,.75)');
-  const head=LEN*(.24+.76*Math.min(1,progress))+(progress<1?Math.sin(t/220)*.16:0), wave=i=>Math.sin(t/110-i*.75)*v*.13*Math.min(1,.35+i/9);
+  const head=LEN*(.16+.84*Math.min(1,progress))+(progress<1?Math.sin(t/220)*.16:0), wave=i=>Math.sin(t/110-i*.75)*v*.13*Math.min(1,.35+i/9);
   const seg=[];
   for(let i=30;i>=1;i--){
     const s=head-.25-i*.19+Math.sin(t/220-i*.45)*.07; if(s<0)continue;
@@ -515,7 +515,7 @@ function drawChaser(t,progress,sea){
     seg.push({i,x:p.x*v-Math.sin(a)*w,y:p.y*v+Math.cos(a)*w,r:v*(.33-i*.0052),a});
   }
   for(const g of seg)circle(g.x,g.y,g.r+2.5,INK);
-  for(const g of seg){circle(g.x,g.y,g.r,c.body);circle(g.x,g.y+g.r*.3,g.r*.5,c.belly);if(g.i%3===0)circle(g.x,g.y-g.r*.45,g.r*.24,c.dark)}
+  for(const g of seg){circle(g.x,g.y,g.r,c.body);circle(g.x,g.y+g.r*.3,g.r*.5,c.belly);if((g.i+Math.floor(t/85))%4===0)circle(g.x,g.y-g.r*.45,g.r*.24,c.dark)}
   const p=along(head), a=p.a||Math.PI, hw=v*1.12, hh=hw*140/180;
   ctx.save();ctx.translate(p.x*v,p.y*v);ctx.rotate(a);if(Math.cos(a)<-.01)ctx.scale(1,-1);
   if(Math.sin(t/(progress>.6?70:240))>.2){ctx.strokeStyle='#ff5a78';ctx.lineWidth=v*.07;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hw*.4,hh*.18);ctx.lineTo(hw*.62,hh*.18);ctx.lineTo(hw*.7,hh*.08);ctx.moveTo(hw*.62,hh*.18);ctx.lineTo(hw*.7,hh*.28);ctx.stroke()}
@@ -553,7 +553,7 @@ const stageOf=lv=>STAGES[(lv-1)%STAGES.length].key;
 const stageInfo=lv=>STAGES[(lv-1)%STAGES.length];
 const serpentLevel=lv=>Math.floor((lv-1)/STAGES.length)%2===0?1:0;   /* sea serpent, then dragon */
 /* seconds for the danger to arrive if nothing is cleared: shorter every level */
-const danger_time=()=>easy?Math.max(75,135-level*3):Math.max(45,88-level*3);
+const danger_time=()=>easy?Math.max(60,100-level*3):Math.max(35,65-level*3);
 const loseText=()=>({snake:(serpentLevel(level)?'바다뱀이':'아기 용이')+' 간지럼을 태웠어요!',water:'꼬르륵! 물을 잔뜩 먹었어요!',
   rock:'데굴데굴~ 바위가 콩 했어요!',ceiling:'으랏차… 납작꿍이 됐어요!',bridge:'풍덩~ 다리가 무너졌어요!'})[stageOf(level)];
 let drop=0;
@@ -650,7 +650,7 @@ const lost=()=>!running&&!escape&&danger>=1;
 function draw(t,dt){
   const v=V, floor=5*v, kind=stageOf(level);
   ctx.clearRect(0,0,W,floor+ROWS*U);
-  shown+=(danger-shown)*Math.min(1,dt*5);
+  shown+=(danger-shown)*Math.min(1,dt*(danger<shown?1.4:6));
   drop=lost()?Math.min(1,drop+dt*1.6):0;
   backdrop(kind,t,v,floor);
   if(escape){const g=ctx.createRadialGradient(W-v*.6,floor-v*1.4,0,W-v*.6,floor-v*1.4,v*3);g.addColorStop(0,'rgba(255,240,150,.8)');g.addColorStop(1,'rgba(255,240,150,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,floor)}
@@ -700,11 +700,11 @@ function draw(t,dt){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000); last=now;
-  if(running&&!busy&&!document.hidden&&overlay.hidden){
-    idle+=dt;if(idle>5&&!hint)hint=findMove();
+  if(running&&!document.hidden&&overlay.hidden){
+    if(!busy){idle+=dt;if(idle>5&&!hint)hint=findMove()}
     danger+=dt/danger_time();
     if(danger>.65){beat-=dt;if(beat<=0){beat=1.25-danger*.7;beep(90,.12);setTimeout(()=>beep(70,.14),140)}}
-    if(danger>=1){danger=1;lose()}
+    if(danger>=1){if(busy)danger=.999;else{danger=1;lose()}}
   }
   if(escape>0&&escape<1)escape=Math.min(1,escape+dt*1.3);
   flow(); draw(now,dt); requestAnimationFrame(frame);
@@ -755,7 +755,7 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':''));
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 6</p>');
 }
 function help(){
   stop();
