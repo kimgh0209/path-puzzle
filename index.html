@@ -918,7 +918,12 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 12</p>');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<button class="btn" data-a="quit">👋 종료하기</button><p style="font-size:12px;opacity:.6">버전 13</p>');
+}
+function quit(){
+  stop(); try{ac&&ac.suspend()}catch(e){}
+  show('<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>또 만나요!</h1><p>기록은 저장됐어요.<br><br>이 화면이 그대로 있으면<br>화면 아래에서 위로 쓸어 올려<br>앱(또는 탭)을 닫아 주세요.</p><button class="btn" data-a="back">다시 하기</button>','bye');
+  window.close();
 }
 function help(){
   stop();
@@ -974,6 +979,7 @@ card.addEventListener('click',e=>{
   }
   if(a==='reset'){level=1;save();menu();return}
   if(a==='help'){help();return}
+  if(a==='quit'){quit();return}
   if(a==='easy')easy=true; if(a==='hard')easy=false;
   begin();
 });
