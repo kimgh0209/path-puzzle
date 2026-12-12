@@ -148,7 +148,7 @@ function plan(lv){
 }
 
 /* ---- board ---- */
-const KINDS=[['#e8453c','🍓'],['#f6b91b','⭐'],['#2fa84f','🍀'],['#2f86e0','💧'],['#8d5bd6','🍇'],['#f07ab5','🌸']];
+const KINDS=[['#ff2b3d','🍓'],['#ffd800','⭐'],['#22c531','🍀'],['#1e8bff','💧'],['#b23cf0','🍇'],['#ff7a00','🌸']];
 let P=plan(1), COLS=6, ROWS=5, grid=[], cleared=0, used=0, limit=20, sel=null, hint=null, idle=0, fx=[];
 const rnd=()=>Math.floor(Math.random()*P.colors);
 const piece=(k=rnd())=>({k,sp:null,ice:false,box:false,ox:0,oy:0,vy:0});
@@ -445,25 +445,27 @@ const doorArt=open=>svg(140,300,'<defs>'+grad('d',open?'#fffbe0':'#b9793f',open?
   (open?'':'<path d="M55 36v264M85 36v264" stroke="#4f2c14" stroke-width="4"/><path d="M26 110h88M26 230h88" stroke="#55516b" stroke-width="12"/><circle cx="94" cy="176" r="10" fill="#ffd34d" stroke="'+INK+'" stroke-width="4"/>'));
 
 /* blocks: each colour has its own shape */
-const GEM=[['#ff8f9d','#e22f4f','M50 88C18 68 8 50 10 34C13 10 40 8 50 28C60 8 87 10 90 34C92 50 82 68 50 88Z'],
-  ['#fff08a','#f5a400','M50 6L63 33L93 37L71 58L77 88L50 73L23 88L29 58L7 37L37 33Z'],
-  ['#9cf07a','#1f9a46','M50 44C30 24 34 6 50 8C66 6 70 24 50 44ZM56 50C76 30 94 34 92 50C94 66 76 70 56 50ZM50 56C70 76 66 94 50 92C34 94 30 76 50 56ZM44 50C24 70 6 66 8 50C6 34 24 30 44 50Z'],
-  ['#8fdcff','#1668d8','M50 5C66 30 87 47 87 63C87 84 70 95 50 95C30 95 13 84 13 63C13 47 34 30 50 5Z'],
-  ['#d9a8ff','#7a32c9','M28 12H72L94 38L50 92L6 38Z'],
-  ['#ffc0dd','#e2498e','M50 8a18 18 0 0 1 17 24a18 18 0 1 1 8 34a18 18 0 1 1-25 22a18 18 0 1 1-25-22a18 18 0 1 1 8-34a18 18 0 0 1 17-24z']];
+const GEM=[
+  ['#ff8b93','#f0102a','#8c0014','M50 91C16 72 4 52 7 32C11 7 41 5 50 24C59 5 89 7 93 32C96 52 84 72 50 91Z'],
+  ['#fffbb0','#ffd000','#a87800','M50 4C62 24 92 40 92 64C92 84 73 96 50 96C27 96 8 84 8 64C8 40 38 24 50 4Z'],
+  ['#9dff8e','#12b52a','#056316','M28 8H72Q92 8 92 28V72Q92 92 72 92H28Q8 92 8 72V28Q8 8 28 8Z'],
+  ['#9fdcff','#0a74f5','#033a94','M50 6a44 44 0 1 1 -0.1 0Z'],
+  ['#eaa8ff','#9d18e0','#520a7a','M42 8Q50 0 58 8L92 42Q100 50 92 58L58 92Q50 100 42 92L8 58Q0 50 8 42Z'],
+  ['#ffd08a','#ff7200','#a33d00','M70 8C94 18 98 46 80 70C62 94 30 100 14 82C-2 62 8 34 30 18C43 8 58 3 70 8Z']];
 function gemArt(k,sp){
-  const [a,b,d]=GEM[k], stripes=sp==='h'?[30,50,70].map(y=>'<rect x="0" y="'+(y-5)+'" width="100" height="9" fill="#fff"/>').join(''):sp==='v'?[30,50,70].map(x=>'<rect x="'+(x-5)+'" y="0" width="9" height="100" fill="#fff"/>').join(''):'';
-  const shape='<path d="'+d+'" fill="url(#g)" stroke="'+INK+'" stroke-width="5" stroke-linejoin="round"/>'+
-    (stripes?'<g clip-path="url(#c)" opacity=".9">'+stripes+'</g><path d="'+d+'" fill="none" stroke="'+INK+'" stroke-width="5" stroke-linejoin="round"/>':'')+
-    '<ellipse cx="35" cy="30" rx="12" ry="8" transform="rotate(-35 35 30)" fill="#fff" opacity=".75"/><circle cx="51" cy="23" r="3.5" fill="#fff" opacity=".7"/>';
-  const body=sp==='b'?'<circle cx="50" cy="50" r="47" fill="'+a+'" opacity=".55"/><circle cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="14 9"/><g transform="translate(14 14) scale(.72)">'+shape+'</g>':shape;
+  const [a,b,edge,d]=GEM[k], stripes=sp==='h'?[30,50,70].map(y=>'<rect x="0" y="'+(y-5)+'" width="100" height="9" fill="#fff"/>').join(''):sp==='v'?[30,50,70].map(x=>'<rect x="'+(x-5)+'" y="0" width="9" height="100" fill="#fff"/>').join(''):'';
+  /* the outline sits behind the fill, so shapes built from several circles keep one clean edge */
+  const shape='<path d="'+d+'" fill="'+edge+'" stroke="'+edge+'" stroke-width="8" stroke-linejoin="round"/><path d="'+d+'" fill="url(#g)"/>'+
+    (stripes?'<g clip-path="url(#c)" opacity=".92">'+stripes+'</g>':'')+
+    '<ellipse cx="36" cy="28" rx="15" ry="9" transform="rotate(-30 36 28)" fill="#fff" opacity=".8"/><circle cx="55" cy="21" r="4" fill="#fff" opacity=".75"/>';
+  const body=sp==='b'?'<circle cx="50" cy="50" r="48" fill="'+a+'" opacity=".6"/><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="14 9"/><g transform="translate(14 14) scale(.72)">'+shape+'</g>':shape;
   return svg(100,100,'<defs>'+radial('g',a,b)+'<clipPath id="c"><path d="'+d+'"/></clipPath></defs>'+body);
 }
 const rainbowArt=()=>{let dots='';const cs=['#ff5a6e','#ffd34d','#5ee07a','#4fb8ff','#c78bff','#ff9ccb'];
   [[50,22],[30,34],[70,34],[50,44],[24,56],[76,56],[38,62],[62,62],[50,78],[32,76],[68,76]].forEach(([x,y],i)=>dots+='<circle cx="'+x+'" cy="'+y+'" r="7.5" fill="'+cs[i%6]+'"/>');
   return svg(100,100,'<defs>'+radial('c','#9a6a48','#2c150d')+'</defs><circle cx="50" cy="50" r="44" fill="url(#c)" stroke="'+INK+'" stroke-width="5"/>'+dots+'<ellipse cx="34" cy="26" rx="12" ry="7" fill="#fff" opacity=".45" transform="rotate(-35 34 26)"/>')};
 const crateArt=()=>svg(100,100,'<rect x="4" y="4" width="92" height="92" rx="12" fill="#c8894a" stroke="'+INK+'" stroke-width="5"/><rect x="17" y="17" width="66" height="66" fill="#a96c33" stroke="'+INK+'" stroke-width="4"/><path d="M22 22L78 78M78 22L22 78" stroke="#d89d5c" stroke-width="12"/><g fill="#5c3a1c"><circle cx="11" cy="11" r="3.5"/><circle cx="89" cy="11" r="3.5"/><circle cx="11" cy="89" r="3.5"/><circle cx="89" cy="89" r="3.5"/></g>');
-const iceArt=()=>svg(100,100,'<rect x="3" y="3" width="94" height="94" rx="18" fill="#bfeaff" opacity=".55"/><rect x="5" y="5" width="90" height="90" rx="16" fill="none" stroke="#fff" stroke-width="6"/><path d="M16 46L46 16M18 68L68 18M60 86L86 60" stroke="#fff" stroke-width="5" opacity=".85" stroke-linecap="round"/>');
+const iceArt=()=>svg(100,100,'<rect x="3" y="3" width="94" height="94" rx="18" fill="#bfeaff" opacity=".3"/><rect x="5" y="5" width="90" height="90" rx="16" fill="none" stroke="#fff" stroke-width="6"/><path d="M12 30L30 12M70 88L88 70" stroke="#fff" stroke-width="7" opacity=".9" stroke-linecap="round"/>');
 const stoneArt=(a,b)=>svg(40,40,'<defs>'+radial('s',a,b)+'</defs><path d="M8 9Q20 0 32 8Q42 18 35 31Q24 42 10 34Q-1 22 8 9Z" fill="url(#s)" stroke="#5b566b" stroke-width="2.5"/>');
 
 const hills=()=>svg(700,500,'<defs>'+grad('k','#7fd4ff','#ffe7c2')+'</defs><rect width="700" height="500" fill="url(#k)"/>'+
@@ -550,7 +552,7 @@ function drawBlock(p,x,y,u,t){
     circle(x+u/2+Math.cos(t/300)*s*.42,y+u/2+Math.sin(t/300)*s*.42,u*.05,'#fff');return;
   }
   const bomb=p.sp==='b'||p.sp==='b2', pulse=bomb?Math.sin(t/150)*u*.035:0;
-  sprite(ART.gem[p.k][bomb?'b':p.sp||'n'],x+u*.04,y+u*.04,u*.92,u*.92);
+  sprite(ART.gem[p.k][bomb?'b':p.sp||'n'],x+u*.03,y+u*.03,u*.94,u*.94);
   if(bomb){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+u/2,y+u/2,u*.46+pulse,0,7);ctx.stroke()}
   if(p.ice)sprite(ART.ice,x+1,y+1,u-2,u-2);
 }
@@ -822,7 +824,7 @@ function draw(t,dt){
   box(0,floor-3,W,6,3,'#ffcf5a');
   ctx.fillStyle='#1b1c3a';ctx.fillRect(0,floor+3,W,ROWS*u);
   ctx.save();ctx.beginPath();ctx.rect(0,floor+3,W,ROWS*u);ctx.clip();
-  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)box(c*u+1,floor+r*u+1,u-2,u-2,u*.18,(r+c)%2?'#292a52':'#31325f');
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)box(c*u+1,floor+r*u+1,u-2,u-2,u*.18,(r+c)%2?'#14162e':'#1a1c38');
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     const p=grid[r]?.[c]; if(!p)continue;
     if(p.oy<0){p.vy+=dt*60;p.oy=Math.min(0,p.oy+p.vy*dt)}else{p.vy=0;p.oy=Math.max(0,p.oy-dt*7)}
@@ -905,7 +907,7 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애면 위험이 뒤로 밀려나요.<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">👨‍👩‍👧 가족은 몇 단계?</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 10</p>');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<p style="font-size:12px;opacity:.6">버전 11</p>');
 }
 function help(){
   stop();
