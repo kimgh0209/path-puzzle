@@ -51,6 +51,13 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 .tabs{display:flex;gap:6px}
 .card .tabs .btn{flex:1;min-height:42px;font-size:16px;padding:0}
 .card .tabs .btn.on{background:#ffcf5a;color:#2a1f3d;box-shadow:0 4px 0 #b98a24}
+.slots{display:flex;gap:8px}
+.slot{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:#eef0ff;background:#2d2f5c;border:3px solid transparent;border-radius:16px;padding:8px 4px}
+.slot.on{border-color:#ffcf5a}
+.slot *{pointer-events:none}
+.slot img,.slot span{width:76px;height:76px;border-radius:50%;background:#13142b;display:flex;align-items:center;justify-content:center;font-size:34px}
+.slot b{font-weight:400;font-size:16px}
+.slot small{font-size:12px;opacity:.65}
 #crop{width:240px;height:240px;align-self:center;flex:none;border-radius:50%;border:4px solid #ffcf5a;background:#13142b;touch-action:none}
 .card input[type=range]{padding:0;border:0;background:none;flex:none;height:30px}
 .card .file{display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -69,7 +76,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 <div id="overlay"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=15;
+const VERSION=16;
 async function freshen(){
   try{
     const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
@@ -121,15 +128,20 @@ function ranking(){
 }
 
 /* ---- dad's face: chosen on the phone, kept in the family record, never in the public files ---- */
-let face=load('path-face',null), faceShown='';
+let face=load('path-face',null), faceShown='|';
 const okFace=x=>typeof x==='string'&&x.length<150000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x);
 function newestFace(){
   let best=face;
   for(const device of Object.values(family)){const f=device&&device._face;if(f&&typeof f.ts==='number'&&(!best||f.ts>best.ts))best=f}
   return best;
 }
-function sendFace(){if(famRef&&face)famRef.child(uid+'/_face').set({img:face.img,ts:face.ts}).catch(()=>{})}
-function setFace(img){face={img,ts:Date.now()};store('path-face',face);sendFace();applyFace()}
+function sendFace(){if(famRef&&face)famRef.child(uid+'/_face').set({img:face.img||'',panic:face.panic||'',ts:face.ts}).catch(()=>{})}
+function setFace(slot,data){
+  const old=newestFace()||{};
+  face={img:old.img||'',panic:old.panic||'',ts:Date.now(),[slot]:data};
+  store('path-face',face);sendFace();applyFace();
+}
+function clearFaces(){face={img:'',panic:'',ts:Date.now()};store('path-face',face);sendFace();applyFace()}
 const script=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 async function connect(){
   try{
@@ -415,7 +427,7 @@ function hud(){$('score').textContent='💎 '+pts.toLocaleString();$('moves').te
 function status(){hud();$('msg').textContent=({snake:'자갈 빼기',water:'물 빼기',rock:'바위 밀어내기',ceiling:'천장 버티기',bridge:'다리 고치기',boss:'악당 공격'})[stageOf(level)]+' '+Math.min(99,Math.floor(cleared/P.goal*100))+'%'}
 
 /* ---- gravel above the board ---- */
-const S=6, GW=7*S, GH=5*S, DEPTH=8;
+const S=6, GW=7*S, GH=5*S, DEPTH=6;
 let sand=new Uint8Array(GW*GH), total=1;
 function fillSand(){
   sand=new Uint8Array(GW*GH);
@@ -563,26 +575,32 @@ const ART={rock:hills(),ceiling:temple(),bridge:lava(),boulder:boulder(),slab:sl
 /* with a photo, the hero is put together on a canvas: body, round face, then the hat */
 const MOODS=['ok','scared','happy','hold','cast'];
 const ready=i=>i.decode?i.decode():new Promise(r=>i.onload=r);
+/* the hero drawn with one photo, in every pose */
+async function withFace(data){
+  const set={};
+  if(!data){for(const m of MOODS)set[m]=heroArt(m);return set}
+  const photo=new Image(); photo.src=data; await ready(photo);
+  for(const m of MOODS){
+    const body=heroArt(m,'body'), hat=heroArt(m,'hat'); await Promise.all([ready(body),ready(hat)]);
+    const c=document.createElement('canvas'); c.width=400; c.height=520;
+    const x=c.getContext('2d'); x.scale(2,2); x.drawImage(body,0,0,200,260);
+    x.save(); x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.clip(); x.drawImage(photo,38,50,124,124); x.restore();
+    x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.lineWidth=5; x.strokeStyle=INK; x.stroke();
+    x.drawImage(hat,0,-10,200,260);
+    const out=new Image(); out.src=c.toDataURL(); await ready(out);
+    set[m]=out;
+  }
+  return set;
+}
 async function applyFace(){
-  const f=newestFace(), img=f&&okFace(f.img)?f.img:'';
-  if(img===faceShown)return;
-  faceShown=img;
+  const f=newestFace()||{}, img=okFace(f.img)?f.img:'', panic=okFace(f.panic)?f.panic:'';
+  const key=img+'|'+panic;
+  if(key===faceShown)return;
+  faceShown=key;
   try{
-    if(!img){for(const m of MOODS)ART.hero[m]=heroArt(m)}
-    else{
-      const photo=new Image(); photo.src=img; await ready(photo);
-      for(const m of MOODS){
-        const body=heroArt(m,'body'), hat=heroArt(m,'hat'); await Promise.all([ready(body),ready(hat)]);
-        const c=document.createElement('canvas'); c.width=400; c.height=520;
-        const x=c.getContext('2d'); x.scale(2,2); x.drawImage(body,0,0,200,260);
-        x.save(); x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.clip(); x.drawImage(photo,38,50,124,124); x.restore();
-        x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.lineWidth=5; x.strokeStyle=INK; x.stroke();
-        x.drawImage(hat,0,-10,200,260);
-        const out=new Image(); out.src=c.toDataURL(); await ready(out);
-        if(faceShown!==img)return;
-        ART.hero[m]=out;
-      }
-    }
+    const calm=await withFace(img), scared=panic?await withFace(panic):calm;
+    if(faceShown!==key)return;
+    ART.hero=calm; ART.panic=scared;
   }catch(e){}
   cache.clear();
   if(view==='menu'&&!overlay.hidden)menu();
@@ -688,7 +706,7 @@ function doorAt(v,floor){sprite(escape?ART.open:ART.shut,W-v*1.28,floor-v*2.75,v
 function heroAtScene(t,v,floor,mood,squash=0){
   const hx=isBoss(level)?v*4.95:v*4.35+escape*(W-v*.65-v*4.35), shake=mood==='scared'||mood==='hold'?Math.sin(t/45)*v*.03:0;
   const bob=running&&mood!=='hold'?Math.abs(Math.sin(t/(escape?110:420)))*v*.07:0;
-  sprite(ART.hero[cast>0&&!escape?'cast':mood],hx-v+shake,floor-v*3.05*(1-squash)-bob,v*2*(1+squash*.4),v*2.6*(1-squash));
+  sprite((shown>.55&&!escape&&ART.panic||ART.hero)[cast>0&&!escape?'cast':mood],hx-v+shake,floor-v*3.05*(1-squash)-bob,v*2*(1+squash*.4),v*2.6*(1-squash));
   return hx;
 }
 function gravel(v,floor,lift=0){
@@ -1018,14 +1036,19 @@ function quit(){
   show('<div class="art"><img class="main" alt="" src="'+ART.hero.happy.src+'"></div><h1>또 만나요!</h1><p>기록은 저장됐어요.<br><br>이 화면이 그대로 있으면<br>화면 아래에서 위로 쓸어 올려<br>앱(또는 탭)을 닫아 주세요.</p><button class="btn" data-a="back">다시 하기</button>','bye');
   window.close();
 }
+let faceSlot='img';
 function faceView(){
   stop();
-  show('<h1>📷 아빠 얼굴</h1><p>얼굴이 잘 나온 사진을 고른 뒤<br>손가락으로 옮기고 크기를 맞춰요.</p>'+
-    '<canvas id="crop" width="240" height="240"></canvas><input id="zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="사진 크기">'+
-    '<label class="btn alt file">사진 고르기<input id="photo" type="file" accept="image/*" hidden></label>'+
+  const f=newestFace()||{};
+  const slot=(k,title,note)=>'<button class="slot'+(k===faceSlot?' on':'')+'" data-a="slot" data-k="'+k+'">'+
+    (okFace(f[k])?'<img alt="" src="'+f[k]+'">':'<span>＋</span>')+'<b>'+title+'</b><small>'+note+'</small></button>';
+  show('<h1>📷 아빠 얼굴</h1><div class="slots">'+slot('img','평소 얼굴','놀 때')+slot('panic','놀란 얼굴','위험할 때')+'</div>'+
+    '<p>위에서 하나를 고르고 사진을 넣어요.<br>손가락으로 옮기고 크기를 맞춰요.</p>'+
+    '<canvas id="crop" width="240" height="240"></canvas><input id="zoom" type="range" min="1" max="6" step="0.01" value="1" aria-label="사진 크기">'+
+    '<label class="btn alt file">'+(faceSlot==='img'?'평소':'놀란')+' 사진 고르기<input id="photo" type="file" accept="image/*" hidden></label>'+
     '<button class="btn" data-a="faceok" id="faceok" disabled>이 얼굴로 하기</button>'+
     '<p>사진은 가족 초대 링크로 들어온<br>우리 가족에게만 보여요.</p>'+
-    (faceShown?'<button class="btn" data-a="facedel">기본 얼굴로 되돌리기</button>':'')+
+    (okFace(f.img)||okFace(f.panic)?'<button class="btn" data-a="facedel">기본 얼굴로 되돌리기</button>':'')+
     '<button class="btn" data-a="back">돌아가기</button>','face');
   const c=$('crop'), x=c.getContext('2d'), img=new Image();
   let zoom=1, ox=0, oy=0, from=null;
@@ -1038,8 +1061,8 @@ function faceView(){
     }
   };
   $('photo').onchange=e=>{
-    const f=e.target.files[0]; if(!f)return;
-    const url=URL.createObjectURL(f);
+    const file=e.target.files[0]; if(!file)return;
+    const url=URL.createObjectURL(file);
     img.onload=()=>{zoom=1;ox=oy=0;$('zoom').value=1;$('faceok').disabled=false;paint();URL.revokeObjectURL(url)};
     img.src=url;
   };
@@ -1115,7 +1138,7 @@ function win(){
 function lose(){
   stop(); beep(300,.3); danger=1;
   const g=game;
-  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+ART.hero.scared.src+'">'+(stageOf(level)==='snake'?'<img alt="" src="'+ART.head[serpentLevel(level)].src+'">':'')+'</div><h1>간질간질~</h1><p>'+loseText()+'</p><button class="btn" data-a="next">다시 하기 ↻</button><button class="btn" data-a="back">🏠 그만하고 홈으로</button>')},700);
+  setTimeout(()=>{if(g===game)show('<div class="art"><img class="main" alt="" src="'+(ART.panic||ART.hero).scared.src+'">'+(stageOf(level)==='snake'?'<img alt="" src="'+ART.head[serpentLevel(level)].src+'">':'')+'</div><h1>간질간질~</h1><p>'+loseText()+'</p><button class="btn" data-a="next">다시 하기 ↻</button><button class="btn" data-a="back">🏠 그만하고 홈으로</button>')},700);
 }
 card.addEventListener('click',e=>{
   const a=e.target.dataset.a; if(!a)return;
@@ -1135,8 +1158,9 @@ card.addEventListener('click',e=>{
   if(a==='quit'){quit();return}
   if(a==='sort'){sortKey=e.target.dataset.s;rankView();return}
   if(a==='face'){faceView();return}
-  if(a==='faceok'){setFace($('crop').toDataURL('image/jpeg',.85));menu();return}
-  if(a==='facedel'){setFace('');menu();return}
+  if(a==='slot'){faceSlot=e.target.closest('[data-k]').dataset.k;faceView();return}
+  if(a==='faceok'){setFace(faceSlot,$('crop').toDataURL('image/jpeg',.85));faceSlot=faceSlot==='img'?'panic':'img';faceView();return}
+  if(a==='facedel'){clearFaces();faceView();return}
   if(a==='easy')easy=true; if(a==='hard')easy=false;
   begin();
 });
