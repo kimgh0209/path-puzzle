@@ -37,7 +37,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 .card h1{font-size:34px;font-weight:400;color:#ffe36a;text-shadow:0 3px 0 #a8373b}
 .card p{font-size:16px;line-height:1.55;color:#c6c9f0}
 .card .btn{min-height:52px;font-size:20px;flex:none}
-.card .btn[data-a=easy],.card .btn[data-a=next],.card .btn[data-a=name]{background:#ff8177;color:#2a1020;box-shadow:0 4px 0 #b84a46}
+.card .btn[data-a=easy],.card .btn[data-a=next],.card .btn[data-a=name],.card .btn[data-a=join]{background:#ff8177;color:#2a1020;box-shadow:0 4px 0 #b84a46}
 .card .btn.alt[data-a=hard]{background:#ffcf5a;color:#2a1f3d;box-shadow:0 4px 0 #b98a24}
 .card input{font:inherit;font-size:20px;text-align:center;padding:12px;border:3px solid #43467f;background:#13142b;color:#fff;border-radius:14px;width:100%;-webkit-user-select:text;user-select:text}
 .card ol{list-style:none;display:flex;flex-direction:column;gap:6px}
@@ -76,7 +76,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 <div id="overlay"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=16;
+const VERSION=17;
 async function freshen(){
   try{
     const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
@@ -100,7 +100,7 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let players=load('path-players',{}), me=load('path-name',''), famCode=load('path-fam','');
 let famRef=null, uid='', family={}, netState='connecting', view='';
 const linked=(location.hash.match(/f=([a-z0-9]{8,24})/)||[])[1];
-if(linked){famCode=linked;store('path-fam',famCode)}
+if(linked&&linked!==load('path-linked','')){famCode=linked;store('path-fam',famCode);store('path-linked',linked)}
 if(!famCode){
   const abc='abcdefghjkmnpqrstuvwxyz23456789';
   famCode=Array.from(crypto.getRandomValues(new Uint32Array(12)),v=>abc[v%abc.length]).join('');
@@ -574,7 +574,7 @@ const ART={rock:hills(),ceiling:temple(),bridge:lava(),boulder:boulder(),slab:sl
   rainbow:rainbowArt(),crate:crateArt(),ice:iceArt(),stones:[stoneArt('#ffffff','#b9b4c2'),stoneArt('#efeaf0','#9d97ab'),stoneArt('#fff6e4','#c3ad95')]};
 /* with a photo, the hero is put together on a canvas: body, round face, then the hat */
 const MOODS=['ok','scared','happy','hold','cast'];
-const ready=i=>i.decode?i.decode():new Promise(r=>i.onload=r);
+const ready=i=>i.complete&&i.naturalWidth?Promise.resolve():new Promise((ok,no)=>{i.onload=ok;i.onerror=no});
 /* the hero drawn with one photo, in every pose */
 async function withFace(data){
   const set={};
@@ -592,6 +592,7 @@ async function withFace(data){
   }
   return set;
 }
+let faceTries=0;
 async function applyFace(){
   const f=newestFace()||{}, img=okFace(f.img)?f.img:'', panic=okFace(f.panic)?f.panic:'';
   const key=img+'|'+panic;
@@ -601,7 +602,7 @@ async function applyFace(){
     const calm=await withFace(img), scared=panic?await withFace(panic):calm;
     if(faceShown!==key)return;
     ART.hero=calm; ART.panic=scared;
-  }catch(e){}
+  }catch(e){faceShown='|';if(faceTries++<5)setTimeout(applyFace,800);return}
   cache.clear();
   if(view==='menu'&&!overlay.hidden)menu();
 }
@@ -1029,7 +1030,7 @@ function menu(){
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애서 아빠를 구해줘!<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
     '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">🏆 가족 랭킹</button>'+
-    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<button class="btn alt" data-a="face">📷 아빠 얼굴 넣기</button>'+'<button class="btn" data-a="quit">👋 종료하기</button><p style="font-size:12px;opacity:.6">버전 '+VERSION+'</p>','menu');
+    (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<button class="btn alt" data-a="face">📷 아빠 얼굴 넣기</button><button class="btn alt" data-a="family">🔗 가족 링크 넣기</button>'+'<button class="btn" data-a="quit">👋 종료하기</button><p style="font-size:12px;opacity:.6">버전 '+VERSION+'</p>','menu');
 }
 function quit(){
   stop(); try{ac&&ac.suspend()}catch(e){}
@@ -1070,6 +1071,24 @@ function faceView(){
   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);from={x:e.clientX,y:e.clientY}};
   c.onpointermove=e=>{if(!from)return;const k=240/c.getBoundingClientRect().width;ox+=(e.clientX-from.x)*k;oy+=(e.clientY-from.y)*k;from={x:e.clientX,y:e.clientY};paint()};
   c.onpointerup=c.onpointercancel=()=>from=null;
+}
+/* a home-screen app has no address bar, so the family link can be pasted here */
+const codeFrom=text=>{const t=String(text).trim();return ((t.match(/f=([a-z0-9]{8,24})/i)||t.match(/^([a-z0-9]{8,24})$/i)||[])[1]||'').toLowerCase()};
+function joinView(){
+  stop();
+  const got=okFace((newestFace()||{}).img);
+  show('<h1>👨‍👩‍👧 가족 방 들어가기</h1><p>받은 가족 링크를<br>아래 칸에 붙여 넣어요.</p>'+
+    '<input id="link" placeholder="링크를 길게 눌러 붙여넣기" autocomplete="off" autocapitalize="off" spellcheck="false">'+
+    '<button class="btn" data-a="join" id="joinGo">들어가기</button><p id="joinMsg"></p>'+
+    '<p>지금 우리 가족 번호<br><b>'+esc(famCode)+'</b><br>'+(netState==='on'?'✅ 연결됨':netState==='failed'?'❌ 연결 안 됨':'⏳ 연결 중')+' · '+(got?'✅ 아빠 얼굴 있음':'아빠 얼굴 없음')+'</p>'+
+    '<button class="btn" data-a="back">돌아가기</button>','join');
+}
+function join(){
+  const code=codeFrom($('link').value);
+  if(!code){$('joinMsg').textContent='링크를 다시 확인해 주세요. #f= 뒤의 글자가 필요해요.';return}
+  store('path-fam',code);
+  history.replaceState(null,'',location.pathname+'?v='+VERSION);
+  location.reload();                                   /* reconnects to that room; records stay on this phone */
 }
 function help(){
   stop();
@@ -1156,6 +1175,8 @@ card.addEventListener('click',e=>{
   if(a==='reset'){level=1;save();menu();return}
   if(a==='help'){help();return}
   if(a==='quit'){quit();return}
+  if(a==='family'){joinView();return}
+  if(a==='join'){join();return}
   if(a==='sort'){sortKey=e.target.dataset.s;rankView();return}
   if(a==='face'){faceView();return}
   if(a==='slot'){faceSlot=e.target.closest('[data-k]').dataset.k;faceView();return}
