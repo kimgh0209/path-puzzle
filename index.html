@@ -76,7 +76,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 <div id="overlay"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=18;
+const VERSION=19;
 async function freshen(){
   try{
     const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
@@ -1098,11 +1098,12 @@ function join(){
   history.replaceState(null,'',location.pathname+'?v='+VERSION);
   location.reload();                                   /* reconnects to that room; records stay on this phone */
 }
-const HEART_MAX=5, HEART_WAIT=30*60000, DAY_MAX=20;   /* 5 hearts, one back every 30 minutes, 20 rounds a day */
+const HEART_MAX=10, HEART_WAIT=20*60000, DAY_MAX=40;   /* 10 hearts, one back every 20 minutes, 40 rounds a day */
 function hearts(){
   const now=Date.now(), day=new Date().toDateString();
   let h=load('path-hearts',null);
-  if(!h||h.day!==day)h={n:HEART_MAX,t:now,day,played:0};
+  if(!h||h.day!==day)h={n:HEART_MAX,t:now,day,played:0,max:HEART_MAX};
+  else if(h.max!==HEART_MAX){h.n=HEART_MAX;h.max=HEART_MAX}
   const back=Math.floor((now-h.t)/HEART_WAIT);
   if(h.n<HEART_MAX&&back>0){h.n=Math.min(HEART_MAX,h.n+back);h.t+=back*HEART_WAIT}
   store('path-hearts',h); return h;
