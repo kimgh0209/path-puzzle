@@ -55,7 +55,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 .slot{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:#eef0ff;background:#2d2f5c;border:3px solid transparent;border-radius:16px;padding:8px 4px}
 .slot.on{border-color:#ffcf5a}
 .slot *{pointer-events:none}
-.slot img,.slot span{width:76px;height:76px;border-radius:50%;background:#13142b;display:flex;align-items:center;justify-content:center;font-size:34px}
+.slot img,.slot span{width:76px;height:76px;object-fit:contain;border-radius:50%;background:#13142b;display:flex;align-items:center;justify-content:center;font-size:34px}
 .slot b{font-weight:400;font-size:16px}
 .slot small{font-size:12px;opacity:.65}
 #crop{width:240px;height:240px;align-self:center;flex:none;border-radius:50%;border:4px solid #ffcf5a;background:#13142b;touch-action:none}
@@ -76,7 +76,7 @@ canvas{display:block;border-radius:18px;border:4px solid #ffcf5a;box-shadow:0 0 
 <div id="overlay"><div class="card" id="card"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=17;
+const VERSION=18;
 async function freshen(){
   try{
     const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
@@ -129,7 +129,7 @@ function ranking(){
 
 /* ---- dad's face: chosen on the phone, kept in the family record, never in the public files ---- */
 let face=load('path-face',null), faceShown='|';
-const okFace=x=>typeof x==='string'&&x.length<150000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x);
+const okFace=x=>typeof x==='string'&&x.length<150000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x);
 function newestFace(){
   let best=face;
   for(const device of Object.values(family)){const f=device&&device._face;if(f&&typeof f.ts==='number'&&(!best||f.ts>best.ts))best=f}
@@ -584,9 +584,16 @@ async function withFace(data){
     const body=heroArt(m,'body'), hat=heroArt(m,'hat'); await Promise.all([ready(body),ready(hat)]);
     const c=document.createElement('canvas'); c.width=400; c.height=520;
     const x=c.getContext('2d'); x.scale(2,2); x.drawImage(body,0,0,200,260);
-    x.save(); x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.clip(); x.drawImage(photo,38,50,124,124); x.restore();
-    x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.lineWidth=5; x.strokeStyle=INK; x.stroke();
-    x.drawImage(hat,0,-10,200,260);
+    if(/^data:image\/(png|webp)/.test(data)){                 /* a head with no background */
+      const h=142, w=Math.min(150,h*photo.naturalWidth/photo.naturalHeight);
+      x.shadowColor='rgba(42,31,61,.9)'; x.shadowBlur=5; x.drawImage(photo,100-w/2,186-h,w,h);
+      x.drawImage(photo,100-w/2,186-h,w,h); x.shadowBlur=0;
+      x.drawImage(hat,15,-8,170,221);
+    }else{
+      x.save(); x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.clip(); x.drawImage(photo,38,50,124,124); x.restore();
+      x.beginPath(); x.ellipse(100,112,62,60,0,0,7); x.lineWidth=5; x.strokeStyle=INK; x.stroke();
+      x.drawImage(hat,0,-10,200,260);
+    }
     const out=new Image(); out.src=c.toDataURL(); await ready(out);
     set[m]=out;
   }
@@ -1016,6 +1023,7 @@ function setup(){
   fillSand(); newGrid(); fit();
 }
 function begin(){
+  if(!useHeart()){restView();return}
   game++; view=''; overlay.hidden=true; running=true; busy=false;
   $('level').textContent=level+'단계';
   setup(); status(); $('msg').textContent=stageInfo(level).name+'!';
@@ -1028,7 +1036,7 @@ function menu(){
   show((isBoss(level)?'<div class="art"><img class="main" alt="" src="'+bossArt(bossNo(level)%BOSSES.length).src+'"><img alt="" src="'+ART.hero.ok.src+'"></div>':'<div class="art"><img alt="바다뱀" src="'+ART.head[1].src+'"><img class="main" alt="아빠" src="'+ART.hero.ok.src+'"><img alt="아기 용" src="'+ART.head[0].src+'"></div>')+'<h1>아빠를 구해줘!</h1><button class="btn" data-a="who">🙂 '+esc(me)+' (바꾸기)</button>'+
     '<p style="color:#ffe36a">'+(isBoss(level)?'👑 악당 왕과의 대결!':'🗺️ '+B.lair+'까지 '+(next-level)+'단계')+(won?' · 물리친 왕 👑×'+won:'')+(mine().combo?'<br>🔥 내 최고 연속 '+mine().combo+'번':'')+'</p>'+
     '<p><b>'+stageInfo(level).name+'</b><br>'+stageInfo(level).text+'<br>블록을 없애서 아빠를 구해줘!<br><b>'+level+'단계:</b> '+p.cols+'×'+p.rows+'칸, 난이도 '+(tierOf(level)+1)+', 색 '+p.colors+'가지'+(p.ice?', 얼음':'')+(p.boxes?', 상자':'')+'</p>'+
-    '<button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
+    '<p id="hearts">'+heartLine()+'</p><button class="btn alt" data-a="easy">🐢 천천히 (이동 '+Math.ceil(p.moves*1.5)+'번)</button><button class="btn" data-a="hard">⚡ 빠르게 (이동 '+p.moves+'번)</button>'+
     '<button class="btn alt" data-a="help">💣 폭탄 만드는 법</button><button class="btn alt" data-a="rank">🏆 가족 랭킹</button>'+
     (level>1?'<button class="btn" data-a="reset">1단계부터</button>':'')+'<button class="btn alt" data-a="face">📷 아빠 얼굴 넣기</button><button class="btn alt" data-a="family">🔗 가족 링크 넣기</button>'+'<button class="btn" data-a="quit">👋 종료하기</button><p style="font-size:12px;opacity:.6">버전 '+VERSION+'</p>','menu');
 }
@@ -1090,6 +1098,33 @@ function join(){
   history.replaceState(null,'',location.pathname+'?v='+VERSION);
   location.reload();                                   /* reconnects to that room; records stay on this phone */
 }
+const HEART_MAX=5, HEART_WAIT=30*60000, DAY_MAX=20;   /* 5 hearts, one back every 30 minutes, 20 rounds a day */
+function hearts(){
+  const now=Date.now(), day=new Date().toDateString();
+  let h=load('path-hearts',null);
+  if(!h||h.day!==day)h={n:HEART_MAX,t:now,day,played:0};
+  const back=Math.floor((now-h.t)/HEART_WAIT);
+  if(h.n<HEART_MAX&&back>0){h.n=Math.min(HEART_MAX,h.n+back);h.t+=back*HEART_WAIT}
+  store('path-hearts',h); return h;
+}
+function useHeart(){
+  const h=hearts(); if(h.n<=0||h.played>=DAY_MAX)return false;
+  if(h.n===HEART_MAX)h.t=Date.now();
+  h.n--; h.played++; store('path-hearts',h); return true;
+}
+const waitText=h=>{const s=Math.max(0,Math.ceil((h.t+HEART_WAIT-Date.now())/1000));return Math.floor(s/60)+'분 '+(s%60)+'초'};
+function heartLine(){
+  const h=hearts();
+  return '❤️'.repeat(h.n)+'🤍'.repeat(HEART_MAX-h.n)+' · 오늘 '+h.played+'/'+DAY_MAX+'판'+(h.n<HEART_MAX&&h.played<DAY_MAX?'<br>다음 ❤️까지 '+waitText(h):'');
+}
+function restView(){
+  stop();
+  const done=hearts().played>=DAY_MAX;
+  show('<div class="art"><img class="main" alt="" src="'+ART.hero.ok.src+'"></div><h1>'+(done?'오늘은 여기까지!':'잠깐 쉬어요')+'</h1><p>'+
+    (done?'오늘 '+DAY_MAX+'판을 다 했어요.<br>내일 다시 만나요!':'하트를 다 썼어요.<br>눈을 쉬고 물 한 잔 마셔요.')+'</p><p id="hearts">'+heartLine()+'</p>'+
+    '<button class="btn alt" data-a="rank">🏆 가족 랭킹</button><button class="btn" data-a="back">🏠 홈으로</button>','rest');
+}
+setInterval(()=>{const e=document.getElementById('hearts');if(e&&!overlay.hidden)e.innerHTML=heartLine()},1000);
 function help(){
   stop();
   show('<h1>💣 특수 블록</h1><ol>'+
